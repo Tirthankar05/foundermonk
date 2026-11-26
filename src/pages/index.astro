@@ -2,6 +2,9 @@
 import '../styles/global.css';
 
 const email = 'foundermonk@gmail.com';
+const callSubject = encodeURIComponent('Book a call');
+const callBody = encodeURIComponent('Hi Founder Monk,\r\n\r\nI’d like to book a call to discuss my idea. Here’s a little about it:\r\n\r\n');
+const callHref = `mailto:${email}?subject=${callSubject}&body=${callBody}`;
 const navigation = [
   { href: '#about', label: 'About' },
   { href: '#services', label: 'Services' },
@@ -39,6 +42,7 @@ const services = [
         <a class="wordmark" href="#" aria-label="Founder Monk home">Founder Monk<span>.</span></a>
         <nav aria-label="Main navigation">
           {navigation.map(({ href, label }) => <a href={href}>{label}</a>)}
+          <a class="button button-book" href={callHref}>Book a Call</a>
         </nav>
       </div>
     </header>
@@ -50,7 +54,7 @@ const services = [
           <h1 id="hero-title">Build what<br /> <em>matters.</em></h1>
           <p class="lede">We build websites and mobile apps, and we’re bringing founders around the world together to help one another reach their goals.</p>
           <div class="actions">
-            <a class="button" href="#services">Explore our services <span aria-hidden="true">↓</span></a>
+            <a class="button button-book" href={callHref}>Book a Call</a>
             <a class="text-link" href="#community">Meet the community <span aria-hidden="true">↗</span></a>
           </div>
         </div>

@@ -32,3 +32,19 @@ test('the built site includes the supplied branding and both email actions', asy
     assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   }
 });
+
+test('the header and hero both offer to book a call by email', async () => {
+  const html = await readFile(new URL('index.html', dist), 'utf8');
+  const header = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1];
+  const hero = html.match(/<section class="hero wrap"[^>]*>(.*?)<\/section>/s)?.[1];
+
+  for (const region of [header, hero]) {
+    const href = region?.match(/<a class="button button-book" href="([^"]+)">Book a Call<\/a>/)?.[1];
+    assert.ok(href, 'Missing the Book a Call button');
+    const booking = new URL(href.replaceAll('&amp;', '&'));
+    assert.equal(booking.protocol, 'mailto:');
+    assert.equal(booking.pathname, 'foundermonk@gmail.com');
+    assert.equal(booking.searchParams.get('subject'), 'Book a call');
+    assert.match(booking.searchParams.get('body'), /book a call to discuss my idea/i);
+  }
+});

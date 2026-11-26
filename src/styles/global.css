@@ -61,9 +61,9 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
   white-space: nowrap;
 }
 .wordmark span { color: var(--rust); }
-nav { display: flex; flex-wrap: wrap; gap: .375rem clamp(.8rem, 3vw, 2rem); }
-nav a { padding-block: .35rem; font-size: .875rem; font-weight: 650; text-decoration: none; }
-nav a:hover { text-decoration: underline; text-underline-offset: .3em; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem clamp(.8rem, 3vw, 2rem); }
+nav a:not(.button) { padding-block: .35rem; font-size: .875rem; font-weight: 650; text-decoration: none; }
+nav a:not(.button):hover { text-decoration: underline; text-underline-offset: .3em; }
 
 .hero {
   display: grid;
@@ -111,6 +111,16 @@ h3 { font-size: clamp(1.65rem, 3vw, 2.3rem); line-height: 1.15; }
 .button:focus-visible { outline-color: var(--green); }
 .button:hover { background: var(--green-dark); }
 .button span { color: #ff995e; font-size: 1rem; }
+.button-book {
+  padding-inline: 1.75rem;
+  border-radius: 100vmax;
+  background: var(--orange);
+  color: #201b16;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.button-book:hover { background: #ff873f; }
+nav .button-book { min-height: 2.75rem; padding: .5rem 1.1rem; }
 .text-link { font-size: .875rem; font-weight: 700; text-underline-offset: .28em; }
 .text-link span { margin-inline-start: .2em; color: var(--rust); }
 .text-link:hover { color: var(--rust); }
@@ -195,9 +205,14 @@ h3 { font-size: clamp(1.65rem, 3vw, 2.3rem); line-height: 1.15; }
   .brand-plate { max-width: 30rem; }
 }
 
+@media (max-width: 42rem) {
+  .header-inner { position: relative; flex-direction: column; align-items: flex-start; gap: .5rem; padding-block: .55rem; }
+  .header-inner .wordmark { display: flex; align-items: center; min-height: 2.75rem; }
+  nav .button-book { position: absolute; top: .55rem; right: 0; }
+  nav a:not(.button) { font-size: .8125rem; }
+}
+
 @media (max-width: 36rem) {
-  .header-inner { flex-direction: column; align-items: flex-start; gap: .5rem; padding-block: .85rem .55rem; }
-  nav a { font-size: .8125rem; }
   .service-grid, .community-inner { grid-template-columns: 1fr; }
   .globe { width: min(75%, 16rem); }
   .footer-inner { flex-wrap: wrap; padding-block: 1.4rem; }
