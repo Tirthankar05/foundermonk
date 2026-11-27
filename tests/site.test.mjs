@@ -125,6 +125,9 @@ test('community map pins target the city list and keep interest separate from co
     assert.ok(community.includes(`id="hub-${city}"`));
     assert.ok(community.includes(`data-summary="${city}"`));
   }
+  assert.doesNotMatch(community, /Dhaka/i);
+  assert.match(community, /data-pin="delhi" data-region="Asia Pacific" aria-label="Delhi, India, forming"/);
+  assert.match(community, /data-pin="chicago" data-region="Americas" aria-label="Chicago, United States, forming"/);
   assert.match(community, /name="_subject" value="New Founder Monk community member"/);
   assert.match(community, /href="\/submit\/\?type=meetups">Host a meetup in your city/);
 });
