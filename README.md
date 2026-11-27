@@ -14,7 +14,7 @@ npm run build
 npm test
 ```
 
-The deployable files are in `dist/`. Without Firebase settings the site still renders, including its starter journal articles and proposed meetup hubs. Social links can be added to the “Social media” section in `src/pages/index.astro` once the channels launch.
+The deployable files are in `dist/`. The starter journal articles and proposed meetup hubs are built statically and remain available if Firebase is unavailable. Social links can be added to the “Social media” section in `src/pages/index.astro` once the channels launch.
 
 Project inquiries are sent through FormSubmit to `foundermonk@gmail.com`. Before relying on live delivery, make a test inquiry with non-sensitive details, confirm FormSubmit’s activation email from the recipient inbox if prompted, and verify that a subsequent test arrives. If JavaScript is unavailable or the form cannot confirm submission, visitors can send the inquiry through their own email client instead.
 
@@ -22,7 +22,7 @@ The Join the Community form also uses FormSubmit. Member accounts, journal submi
 
 ## Local Firebase development
 
-Install Java 21 or later and ensure it is on your PATH. Use the demo project so this workflow never touches a live Firebase project. Run these commands in separate terminals:
+Install Java 21 or later and ensure it is on your PATH. The site uses the live project by default, so set the emulator flag and leave the Firebase config overrides unset for local testing. Run these commands in separate terminals:
 
 ```sh
 npm run emulators
@@ -33,8 +33,8 @@ Open `http://localhost:4321/account/`, sign up and save a display name before co
 
 ## Live Firebase
 
-1. Create a Firebase project, register a web app, create a Firestore database, and enable Email/Password and Google sign-in in Authentication. Add the deployed hostname to Authentication’s authorized domains.
-2. Copy the settings in `.env.example` from the web app configuration into your local environment or the hosting provider’s build environment. Leave `PUBLIC_FIREBASE_USE_EMULATORS` unset or false.
+1. The default web app is registered in `foundermonk-59123`. Before deploying to a new Firebase project, register a web app, create a Firestore database, and enable Email/Password and Google sign-in in Authentication. Add the deployed hostname to Authentication’s authorized domains.
+2. The checked-in public web config is used when no environment variables are set. To use a different project, copy the settings in `.env.example` from that project's web app configuration into your local environment or hosting provider’s build environment. Leave `PUBLIC_FIREBASE_USE_EMULATORS` unset or false on the host. Never put a service account key in these settings.
 3. Sign in to Firebase CLI and deploy the rules using the real project ID, not the demo alias:
 
    ```sh

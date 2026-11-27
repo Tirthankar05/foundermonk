@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
 const dist = new URL('../dist/', import.meta.url);
+
+test('the default build includes the registered Firebase web project', async () => {
+  if (process.env.PUBLIC_FIREBASE_USE_EMULATORS === 'true' || process.env.PUBLIC_FIREBASE_PROJECT_ID) return;
+  const assets = new URL('_astro/', dist);
+  const files = (await readdir(assets)).filter((file) => file.endsWith('.js'));
+  const scripts = await Promise.all(files.map((file) => readFile(new URL(file, assets), 'utf8')));
+  assert.ok(scripts.some((script) => script.includes('foundermonk-59123')));
+});
 
 test('the static homepage exposes its sections and working navigation targets', async () => {
   const html = await readFile(new URL('index.html', dist), 'utf8');

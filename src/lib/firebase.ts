@@ -1,13 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore/lite';
+import { emulatorFirebaseConfig, productionFirebaseConfig } from './firebase-config';
 
 const useEmulators = import.meta.env.PUBLIC_FIREBASE_USE_EMULATORS === 'true';
+const defaults = useEmulators ? emulatorFirebaseConfig : productionFirebaseConfig;
 const config = {
-  apiKey: import.meta.env.PUBLIC_FIREBASE_API_KEY || (useEmulators ? 'demo-api-key' : ''),
-  authDomain: import.meta.env.PUBLIC_FIREBASE_AUTH_DOMAIN || (useEmulators ? 'demo-founder-monk.firebaseapp.com' : ''),
-  projectId: import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || (useEmulators ? 'demo-founder-monk' : ''),
-  appId: import.meta.env.PUBLIC_FIREBASE_APP_ID || (useEmulators ? '1:123:web:foundermonk' : ''),
+  apiKey: import.meta.env.PUBLIC_FIREBASE_API_KEY || defaults.apiKey,
+  authDomain: import.meta.env.PUBLIC_FIREBASE_AUTH_DOMAIN || defaults.authDomain,
+  projectId: import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || defaults.projectId,
+  appId: import.meta.env.PUBLIC_FIREBASE_APP_ID || defaults.appId,
 };
 
 let client: { auth: Auth; db: Firestore } | null | undefined;
