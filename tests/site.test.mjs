@@ -91,8 +91,8 @@ test('the journal links to three founder-authored posts and keeps submissions se
   assert.match(home, /From the journal/);
   assert.match(blog, /Featured story/);
   assert.match(blog, /review every submission before publication/);
-  assert.match(blog, /name="_subject" value="New blog submission — pending approval"/);
-  assert.match(blog, /name="draft_or_link"/);
+  assert.match(blog, /href="\/submit\/\?type=posts">Write for Founder Monk/);
+  assert.match(blog, /id="approved-posts"/);
   assert.equal(links.length, 3);
   for (const slug of links) {
     const article = await readFile(new URL(`blog/${slug}/index.html`, dist), 'utf8');
@@ -118,5 +118,22 @@ test('community map pins target the city list and keep interest separate from co
     assert.ok(community.includes(`data-summary="${city}"`));
   }
   assert.match(community, /name="_subject" value="New Founder Monk community member"/);
-  assert.match(community, /name="_subject" value="New Founder Monk meetup proposal"/);
+  assert.match(community, /href="\/submit\/\?type=meetups">Host a meetup in your city/);
+});
+
+test('the account, contribution, moderation, and public idea pages work as static routes', async () => {
+  const [account, submit, admin, ideas, post] = await Promise.all(
+    ['account', 'submit', 'admin', 'ideas', 'blog/post'].map((route) => readFile(new URL(`${route}/index.html`, dist), 'utf8')),
+  );
+  assert.match(account, /Connect to Firebase to use member accounts/);
+  assert.match(account, /Continue with Google/);
+  assert.match(account, /Reset password/);
+  for (const type of ['posts', 'meetups', 'ideas']) {
+    assert.match(submit, new RegExp(`data-fields="${type}"`));
+    assert.match(admin, new RegExp(`data-kind="${type}"`));
+  }
+  assert.match(submit, /reviews every submission before it goes public/);
+  assert.match(admin, /id="moderation-panel"[^>]* hidden/);
+  assert.match(ideas, /id="approved-ideas"/);
+  assert.match(post, /id="approved-post-header" hidden/);
 });

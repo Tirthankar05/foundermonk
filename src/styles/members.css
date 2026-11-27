@@ -1,0 +1,83 @@
+.member-hero { padding-bottom: clamp(1.8rem, 5vw, 3.5rem); }
+.member-hero h1 { font-size: clamp(3rem, 7vw, 6rem); }
+.button[hidden] { display: none; }
+.member-note, .member-panel {
+  padding: clamp(1.1rem, 3vw, 1.85rem);
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--grain), var(--white);
+}
+.member-note { margin-bottom: 1.15rem; color: var(--body); }
+.member-panel h2, .member-toolbar h2, .member-history h2 { font-size: clamp(2rem, 5vw, 3rem); }
+.member-panel h3 { font-size: clamp(1.45rem, 3.2vw, 1.9rem); }
+.member-panel p + p, .member-panel h2 + p, .member-panel h3 + p { margin-top: .45rem; }
+.member-auth, .member-submit { max-width: 45rem; }
+.member-auth .member-form { margin-block: 1rem; }
+.member-form { display: grid; gap: .85rem; }
+.member-form label, .review-note { display: grid; gap: .28rem; font-size: .9rem; font-weight: 700; }
+.member-form :is(input:not([type=hidden]), select, textarea), .review-note textarea, .member-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .54rem .65rem;
+  border: 1px solid #829286;
+  border-radius: .25rem;
+  background: var(--white);
+  color: var(--ink);
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+.member-form textarea, .review-note textarea { resize: vertical; }
+.member-form :is(input, textarea, select):focus-visible, .review-note textarea:focus-visible, .member-select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.member-row, .member-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.member-form > button { justify-self: start; }
+.contribution-form { margin-top: 1rem; }
+.contribution-fields:not([hidden]) { display: grid; gap: .85rem; margin: 0; padding: 0; min-width: 0; border: 0; }
+.member-filters a[aria-current="page"] { color: var(--rust); }
+.member-actions:not([hidden]), .member-toolbar, .member-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem; }
+.member-toolbar { justify-content: space-between; margin-bottom: 1.15rem; }
+.member-toolbar p, .member-help { color: var(--body); }
+.member-help { font-size: .875rem; }
+.member-link {
+  padding: .25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 700 .875rem/1.4 system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: .24em;
+  cursor: pointer;
+}
+.member-link:hover { color: var(--rust); }
+.member-link:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.member-secondary { background: transparent; border-color: #9aa99c; color: var(--ink); }
+.member-secondary:hover { background: var(--oat); }
+.member-panel button:not(:disabled) { cursor: pointer; }
+.member-panel button:disabled { opacity: .65; cursor: wait; }
+.member-next { display: flex; flex-direction: column; align-items: flex-start; gap: .65rem; }
+.member-next p { margin: 0; }
+.member-history { margin-top: 2rem; }
+.member-list { display: grid; gap: .85rem; padding: 0; margin-top: 1rem; list-style: none; }
+.member-badge { display: inline-block; padding: .15rem .65rem; border-radius: 99rem; background: var(--oat); color: var(--ink); font-size: .75rem; font-weight: 750; text-transform: capitalize; }
+.member-badge.status-approved { background: #daeada; }
+.member-badge.status-rejected { background: #f5d8cc; color: #762b1e; }
+.member-list .member-actions { margin-top: .85rem; }
+.member-filters { margin-bottom: 1rem; }
+.member-filters [aria-pressed="true"] { background: var(--green); color: var(--white); }
+.member-filters label { display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 700; }
+.review-preview { margin-block: .65rem; color: var(--body); }
+.review-preview summary { cursor: pointer; font-weight: 700; }
+.review-preview p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-note { margin-top: .75rem; }
+.public-member-posts:not([hidden]) { margin-top: 3rem; }
+.public-member-posts h2 { max-width: none; }
+.public-member-posts .journal-card h3 { font-size: clamp(1.45rem, 3vw, 2rem); }
+.public-member-posts .journal-card { overflow-wrap: anywhere; }
+.idea-card p:not(.editorial-kicker) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.approved-content { overflow-wrap: anywhere; }
+.approved-content :is(ul, ol, blockquote, pre) { margin-block: .85rem; }
+.approved-content pre { overflow: auto; padding: .75rem; background: var(--oat); }
+.community-confirmed { color: var(--green); font-weight: 700; }
+.map-pin:not([hidden]).map-pin-approved { background: #fff1da; border-color: var(--orange); }
+@media (max-width: 40rem) {
+  .member-columns { grid-template-columns: 1fr; }
+}

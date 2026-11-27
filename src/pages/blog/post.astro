@@ -1,0 +1,60 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+---
+<SiteLayout title="Community journal post — Founder Monk" description="Read a journal post from a member of the Founder Monk community." current="blog">
+  <article class="wrap journal-post">
+    <a class="text-link back-link" href="/blog/">← Back to the journal</a>
+    <p id="post-status" class="member-note" role="status">This community post is unavailable.</p>
+    <header class="post-header" id="approved-post-header" hidden>
+      <p class="eyebrow" id="approved-post-category"></p>
+      <h1 id="approved-post-title"></h1>
+      <p class="lede" id="approved-post-excerpt"></p>
+      <p class="journal-meta" id="approved-post-author"></p>
+    </header>
+    <div class="post-prose approved-content" id="approved-post-body"></div>
+  </article>
+</SiteLayout>
+
+<script>
+  import DOMPurify from 'dompurify';
+  import { doc, getDoc } from 'firebase/firestore/lite';
+  import { Marked } from 'marked';
+  import { firebaseClient } from '../../lib/firebase';
+  import { readingTime } from '../../data/journal';
+
+  const client = firebaseClient();
+  const id = new URLSearchParams(location.search).get('id');
+  const markdown = new Marked({ renderer: {
+    html: () => '',
+    image: ({ text }) => DOMPurify.sanitize(text, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }),
+  } });
+  if (client && id && /^[a-zA-Z0-9_-]{1,150}$/.test(id)) void load(client.db, id);
+
+  async function load(db: NonNullable<ReturnType<typeof firebaseClient>>['db'], id: string) {
+    const status = document.getElementById('post-status')!;
+    status.textContent = 'Loading this post…';
+    try {
+      const snapshot = await getDoc(doc(db, 'posts', id));
+      const data = snapshot.data();
+      if (!data || data.status !== 'approved') throw new Error('Post not published');
+      const html = await markdown.parse(data.body);
+      const body = DOMPurify.sanitize(html, {
+        ALLOWED_TAGS: ['p', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'a', 'blockquote', 'pre', 'code', 'strong', 'em', 'del', 'hr', 'br', 'table', 'thead', 'tbody', 'tr', 'td', 'th'],
+        ALLOWED_ATTR: ['href', 'title', 'start'],
+        ALLOW_DATA_ATTR: false,
+        ALLOW_ARIA_ATTR: false,
+        RETURN_DOM_FRAGMENT: true,
+      });
+      document.getElementById('approved-post-category')!.textContent = data.category;
+      document.getElementById('approved-post-title')!.textContent = data.title;
+      document.getElementById('approved-post-excerpt')!.textContent = data.excerpt;
+      document.getElementById('approved-post-author')!.textContent = `${data.authorName} · ${readingTime(data.body)}`;
+      document.getElementById('approved-post-header')!.hidden = false;
+      document.getElementById('approved-post-body')!.replaceChildren(body);
+      document.title = `${data.title} — Founder Monk`;
+      status.hidden = true;
+    } catch {
+      status.textContent = 'This post is unavailable. Only approved posts appear in the journal.';
+    }
+  }
+</script>

@@ -33,7 +33,7 @@ const hubHref = (city: string) => `mailto:${email}?subject=${encodeURIComponent(
         </div>
         <a class="text-link" href="#hub-list">Skip to the city list ↓</a>
       </div>
-      <p class="lede">These are proposed hubs, not scheduled events. Pick a city to see what we’re exploring and tell us if you’d like to come.</p>
+      <p class="lede">Our forming hubs are proposed hubs, not scheduled events. Approved community meetups appear alongside them with a date and time.</p>
       <div class="meetup-filters" hidden>
         <label for="meetup-region">Filter by region</label>
         <select id="meetup-region">
@@ -43,7 +43,7 @@ const hubHref = (city: string) => `mailto:${email}?subject=${encodeURIComponent(
         <p class="visually-hidden" role="status" data-filter-status></p>
       </div>
       <div class="map-grid">
-        <div class="meetup-map" role="group" aria-label="World map of proposed meetup hubs">
+        <div class="meetup-map" role="group" aria-label="World map of proposed hubs and approved meetups">
           <img src="/world-land.svg" alt="" width="1000" height="460" />
           {hubs.map(({ id, city, country, region, lat, lon }, index) => {
             const { x, y } = hubPosition(lat, lon);
@@ -83,18 +83,25 @@ const hubHref = (city: string) => `mailto:${email}?subject=${encodeURIComponent(
       <h2 id="host-title">Put your city on the map.</h2>
       <p>Have a venue, a format, or just a few founders you’d like to bring together? Tell us what a meetup could look like in your city.</p>
     </div>
-    <a class="button button-book" href={`mailto:${email}?subject=Host%20a%20Founder%20Monk%20meetup`} data-dialog="host-meetup">Host a meetup in your city</a>
+    <a class="button button-book" href="/submit/?type=meetups">Host a meetup in your city</a>
   </section>
-  <CommunityForms includeHost />
+  <CommunityForms />
 </SiteLayout>
 
 <script>
+  import { hubPosition } from '../data/meetups';
+  import { firebaseClient } from '../lib/firebase';
+  import { element, getApproved, meetupDate } from '../lib/contributions';
+
   const section = document.querySelector<HTMLElement>('[data-meetups]')!;
   const filter = section.querySelector<HTMLSelectElement>('#meetup-region')!;
   const pins = [...section.querySelectorAll<HTMLAnchorElement>('[data-pin]')];
   const cards = [...section.querySelectorAll<HTMLElement>('[data-hub]')];
   const summaries = [...section.querySelectorAll<HTMLElement>('[data-summary]')];
   const status = section.querySelector<HTMLElement>('[data-filter-status]')!;
+  const map = section.querySelector<HTMLElement>('.meetup-map')!;
+  const selections = section.querySelector<HTMLElement>('.map-summary')!;
+  const hubList = section.querySelector<HTMLElement>('.hub-list')!;
   let active = '';
 
   function selectHub(id: string) {
@@ -106,20 +113,67 @@ const hubHref = (city: string) => `mailto:${email}?subject=${encodeURIComponent(
     for (const summary of summaries) summary.hidden = summary.dataset.summary !== id;
   }
 
-  for (const pin of pins) {
-    pin.addEventListener('click', (event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      selectHub(pin.dataset.pin!);
-    });
-  }
-  filter.addEventListener('change', () => {
+  map.addEventListener('click', (event) => {
+    const pin = (event.target as Element).closest<HTMLElement>('[data-pin]');
+    if (!pin || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    selectHub(pin.dataset.pin!);
+  });
+  function applyFilter() {
     for (const element of [...pins, ...cards]) element.hidden = !!filter.value && element.dataset.region !== filter.value;
     const visible = pins.filter((pin) => !pin.hidden);
-    if (!visible.some((pin) => pin.dataset.pin === active)) selectHub(visible[0].dataset.pin!);
-    status.textContent = `${visible.length} proposed meetup hubs shown.`;
-  });
+    if (!visible.some((pin) => pin.dataset.pin === active)) selectHub(visible[0]?.dataset.pin ?? '');
+    status.textContent = `${visible.length} map locations shown.`;
+  }
+  filter.addEventListener('change', applyFilter);
 
   selectHub(pins[0].dataset.pin!);
   filter.closest<HTMLElement>('.meetup-filters')!.hidden = false;
+  const client = firebaseClient();
+  if (client) void loadMeetups(client.db);
+
+  async function loadMeetups(db: NonNullable<ReturnType<typeof firebaseClient>>['db']) {
+    try {
+      const snapshot = await getApproved(db, 'meetups');
+      for (const item of [...snapshot.docs].sort((a, b) => a.data().date.seconds - b.data().date.seconds)) {
+        const data = item.data();
+        const id = `member-${item.id}`;
+        const number = String(pins.length + 1);
+        const { x, y } = hubPosition(data.lat, data.lng);
+        const pin = element('a', number, 'map-pin map-pin-approved') as HTMLAnchorElement;
+        pin.href = `#hub-${id}`;
+        pin.dataset.pin = id;
+        pin.dataset.region = data.region;
+        pin.style.setProperty('--x', `${Math.min(98, Math.max(2, x))}%`);
+        pin.style.setProperty('--y', `${Math.min(96, Math.max(4, y))}%`);
+        pin.setAttribute('aria-label', `${data.title}, ${data.city}, approved meetup`);
+        const city = `${data.city}, ${data.country}`;
+        const date = meetupDate(data.date);
+        const summary = element('div');
+        summary.hidden = true;
+        summary.dataset.summary = id;
+        const details = element('a', 'Meetup details ↓', 'text-link') as HTMLAnchorElement;
+        details.href = pin.href;
+        summary.append(element('h3', data.title), element('p', city), element('p', date, 'community-confirmed'), element('p', data.format, 'map-format'), details);
+        const card = element('li', undefined, 'hub-card approved-content');
+        card.id = `hub-${id}`;
+        card.dataset.hub = id;
+        card.dataset.region = data.region;
+        const heading = element('div');
+        const marker = element('span', `${number}.`, 'hub-number');
+        marker.setAttribute('aria-hidden', 'true');
+        heading.append(marker, element('h4', data.title));
+        card.append(heading, element('p', city), element('p', date, 'community-confirmed'), element('p', data.format), element('p', data.description), element('p', `Hosted by ${data.authorName}`));
+        map.append(pin);
+        selections.append(summary);
+        hubList.append(card);
+        pins.push(pin);
+        summaries.push(summary);
+        cards.push(card);
+      }
+      if (!snapshot.empty) applyFilter();
+    } catch {
+      // The planned hubs remain available without Firebase.
+    }
+  }
 </script>

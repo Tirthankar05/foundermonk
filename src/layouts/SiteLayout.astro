@@ -2,13 +2,14 @@
 import '@fontsource/caveat/latin-600.css';
 import '../styles/global.css';
 import '../styles/editorial.css';
+import '../styles/members.css';
 import InquiryDialog from '../components/InquiryDialog.astro';
 import { email, callHref, topics } from '../data/site';
 
 interface Props {
   title: string;
   description: string;
-  current?: 'home' | 'community' | 'blog';
+  current?: 'home' | 'community' | 'blog' | 'ideas' | 'account' | 'submit' | 'admin';
 }
 
 const { title, description, current = 'home' } = Astro.props;
@@ -18,7 +19,8 @@ const navigation = [
   { href: `${home}#services`, label: 'Services' },
   { href: '/community/', label: 'Community', key: 'community' },
   { href: '/blog/', label: 'Blog', key: 'blog' },
-  { href: `${home}#contact`, label: 'Contact' },
+  { href: '/ideas/', label: 'Ideas', key: 'ideas' },
+  { href: '/account/', label: 'Account', key: 'account' },
 ];
 ---
 
@@ -48,6 +50,7 @@ const navigation = [
       <div class="wrap footer-inner">
         <a class="wordmark" href={home || '#'} aria-label="Founder Monk home">Founder Monk<span>.</span></a>
         <small>&copy; {new Date().getFullYear()} Founder Monk</small>
+        <a class="text-link" href="/#contact">Contact</a>
         <a class="text-link" href="#">Back to top <span aria-hidden="true">↑</span></a>
       </div>
     </footer>

@@ -1,0 +1,145 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+<SiteLayout title="Moderation — Founder Monk" description="Review submitted Founder Monk community content." current="admin">
+  <header class="wrap editorial-hero member-hero">
+    <p class="eyebrow">Private team area</p>
+    <h1>Moderation <em>desk.</em></h1>
+    <p class="lede">Read submissions, choose what gets published, and leave an optional note when a submission is rejected.</p>
+  </header>
+  <div class="wrap editorial-body">
+    <p class="member-note" id="moderation-access" role="status">Moderation is available once Firebase is connected.</p>
+    <a class="button button-book" id="moderation-sign-in" href="/account/" hidden>Sign in</a>
+    <section id="moderation-panel" aria-labelledby="queue-heading" hidden>
+      <h2 class="visually-hidden" id="queue-heading">Moderation queue</h2>
+      <div class="member-filters">
+        <div class="member-actions" role="group" aria-label="Submission type">
+          <button type="button" class="button member-secondary" data-kind="posts" aria-pressed="true">Posts</button>
+          <button type="button" class="button member-secondary" data-kind="meetups" aria-pressed="false">Meetups</button>
+          <button type="button" class="button member-secondary" data-kind="ideas" aria-pressed="false">Ideas</button>
+        </div>
+        <label>Status
+          <select id="moderation-status" class="member-select"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
+        </label>
+      </div>
+      <p id="moderation-progress" role="status"></p>
+      <ul id="moderation-list" class="member-list"></ul>
+    </section>
+  </div>
+</SiteLayout>
+
+<script>
+  import { onAuthStateChanged } from 'firebase/auth';
+  import { collection, getDocs, query, runTransaction, serverTimestamp, where } from 'firebase/firestore/lite';
+  import { firebaseClient } from '../lib/firebase';
+  import { element, isAdmin, kindFrom, reviewDetails, type Kind } from '../lib/contributions';
+
+  const client = firebaseClient();
+  if (client) init(client);
+
+  function init({ auth, db }: NonNullable<ReturnType<typeof firebaseClient>>) {
+    const access = document.getElementById('moderation-access')!;
+    const panel = document.getElementById('moderation-panel')!;
+    const login = document.getElementById('moderation-sign-in')!;
+    const filter = document.querySelector<HTMLSelectElement>('#moderation-status')!;
+    const progress = document.getElementById('moderation-progress')!;
+    const list = document.getElementById('moderation-list')!;
+    const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+    let kind: Kind = 'posts';
+    let session = '';
+    let version = 0;
+    access.textContent = 'Checking access…';
+
+    onAuthStateChanged(auth, async (user) => {
+      session = '';
+      version++;
+      panel.hidden = true;
+      list.replaceChildren();
+      access.hidden = false;
+      login.hidden = !!user;
+      if (!user) { access.textContent = 'Sign in with an admin account to open the queue.'; return; }
+      try {
+        const allowed = await isAdmin(db, user);
+        if (auth.currentUser?.uid !== user.uid) return;
+        if (!allowed) { access.textContent = 'This account doesn’t have moderation access.'; return; }
+        session = user.uid;
+        access.hidden = true;
+        panel.hidden = false;
+        void load();
+      } catch {
+        if (auth.currentUser?.uid === user.uid) access.textContent = 'Couldn’t verify admin access. Please try again.';
+      }
+    });
+
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        kind = kindFrom(button.dataset.kind ?? null) ?? 'posts';
+        for (const tab of buttons) tab.setAttribute('aria-pressed', String(tab === button));
+        void load();
+      });
+    }
+    filter.addEventListener('change', () => { void load(); });
+
+    async function load(result = '') {
+      if (!session) return;
+      const request = ++version;
+      const selected = kind;
+      const status = filter.value;
+      list.replaceChildren();
+      progress.textContent = 'Loading submissions…';
+      try {
+        const snapshot = await getDocs(query(collection(db, selected), where('status', '==', status)));
+        if (request !== version || session !== auth.currentUser?.uid) return;
+        progress.textContent = [result, snapshot.empty ? `No ${status} submissions.` : `${snapshot.size} ${status} submission${snapshot.size === 1 ? '' : 's'}.`].filter(Boolean).join(' ');
+        const items = [...snapshot.docs].sort((a, b) => (b.data().createdAt?.seconds ?? 0) - (a.data().createdAt?.seconds ?? 0));
+        for (const item of items) {
+          const data = item.data();
+          const card = element('li', undefined, 'member-panel');
+          card.append(element('p', data.status, `member-badge status-${data.status}`), element('h3', data.title), element('p', `By ${data.authorName}`));
+          const preview = element('details', undefined, 'review-preview') as HTMLDetailsElement;
+          preview.append(element('summary', 'Preview submission'), ...reviewDetails(selected, data).map((line) => element('p', line)));
+          card.append(preview);
+          if (data.reviewNote) card.append(element('p', `Review note: ${data.reviewNote}`));
+          if (status === 'pending') {
+            const label = element('label', 'Rejection note (optional)', 'review-note');
+            const note = element('textarea') as HTMLTextAreaElement;
+            note.maxLength = 500;
+            note.rows = 2;
+            label.append(note);
+            const actions = element('div', undefined, 'member-actions');
+            const approve = element('button', 'Approve and publish', 'button button-book') as HTMLButtonElement;
+            const reject = element('button', 'Reject', 'button member-secondary') as HTMLButtonElement;
+            approve.type = reject.type = 'button';
+            for (const [button, decision] of [[approve, 'approved'], [reject, 'rejected']] as const) {
+              button.addEventListener('click', async () => {
+                approve.disabled = reject.disabled = true;
+                try {
+                  await runTransaction(db, async (transaction) => {
+                    const latest = (await transaction.get(item.ref)).data();
+                    if (latest?.status !== 'pending' || !latest.updatedAt.isEqual(data.updatedAt)) {
+                      throw new Error('Submission changed');
+                    }
+                    transaction.update(item.ref, {
+                      status: decision, reviewNote: decision === 'rejected' ? note.value.trim() : '',
+                      reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+                    });
+                  });
+                  await load(decision === 'approved' ? 'Submission published.' : 'Submission rejected.');
+                } catch {
+                  await load('Couldn’t save this review. The submission may have changed; check the refreshed queue.');
+                } finally {
+                  approve.disabled = reject.disabled = false;
+                }
+              });
+            }
+            actions.append(approve, reject);
+            card.append(label, actions);
+          }
+          list.append(card);
+        }
+      } catch {
+        if (request === version) progress.textContent = 'Couldn’t load the queue. Try again.';
+      }
+    }
+  }
+</script>

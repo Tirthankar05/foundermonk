@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    function admin() {
+      return signedIn() && (
+        (request.auth.token.get('email_verified', false) == true && request.auth.token.get('email', '') == 'foundermonk@gmail.com')
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+
+    function text(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function privateContentKeys() {
+      return ['status', 'authorUid', 'authorName', 'createdAt', 'updatedAt'];
+    }
+
+    function validPost(d) {
+      return d.keys().hasOnly(privateContentKeys().concat(['title', 'category', 'body', 'excerpt']))
+        && d.category in ['Founding', 'Product & development', 'Community', 'Other']
+        && text(d.body, 1, 20000) && text(d.excerpt, 1, 300);
+    }
+
+    function validMeetup(d) {
+      return d.keys().hasOnly(privateContentKeys().concat(['title', 'city', 'country', 'region', 'lat', 'lng', 'date', 'format', 'description']))
+        && text(d.city, 1, 100) && text(d.country, 1, 100)
+        && d.region in ['Americas', 'Europe & Africa', 'Asia Pacific']
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.date is timestamp && text(d.format, 1, 180) && text(d.description, 1, 4000);
+    }
+
+    function validIdea(d) {
+      return d.keys().hasOnly(privateContentKeys().concat(['title', 'description', 'stage']))
+        && d.stage in ['Exploring', 'Prototyping', 'Launched'] && text(d.description, 1, 4000);
+    }
+
+    function isContent(collection) { return collection in ['posts', 'meetups', 'ideas']; }
+
+    function valid(collection, d) {
+      return text(d.title, 1, 140) && text(d.authorName, 1, 100) && (
+        (collection == 'posts' && validPost(d))
+        || (collection == 'meetups' && validMeetup(d))
+        || (collection == 'ideas' && validIdea(d))
+      );
+    }
+
+    function validAuthorCreate(d) {
+      return own(d.authorUid) && d.status == 'pending'
+        && d.authorName == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.displayName
+        && d.createdAt == request.time && d.updatedAt == request.time;
+    }
+
+    function validAuthorEdit(before, after) {
+      return own(before.authorUid) && before.status == 'pending'
+        && after.status == 'pending' && after.authorUid == before.authorUid
+        && after.authorName == before.authorName && after.createdAt == before.createdAt
+        && after.updatedAt == request.time;
+    }
+
+    function validReview(before, after) {
+      return admin() && before.status == 'pending'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'reviewNote', 'reviewedAt', 'updatedAt'])
+        && after.status in ['approved', 'rejected']
+        && after.get('reviewNote', '') is string
+        && after.get('reviewNote', '').size() <= 500
+        && (after.status == 'rejected' || after.get('reviewNote', '') == '')
+        && after.reviewedAt == request.time && after.updatedAt == request.time;
+    }
+
+    match /profiles/{uid} {
+      allow get: if own(uid);
+      allow create, update: if own(uid)
+        && request.resource.data.keys().hasOnly(['displayName', 'city', 'country', 'building', 'updatedAt'])
+        && text(request.resource.data.displayName, 1, 100)
+        && text(request.resource.data.city, 0, 100)
+        && text(request.resource.data.country, 0, 100)
+        && text(request.resource.data.building, 0, 1500)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if own(uid);
+    }
+
+    match /{collection}/{id} {
+      allow get, list: if isContent(collection)
+        && (resource.data.status == 'approved' || own(resource.data.authorUid) || admin());
+      allow create: if isContent(collection)
+        && validAuthorCreate(request.resource.data) && valid(collection, request.resource.data);
+      allow update: if isContent(collection) && (
+        (validAuthorEdit(resource.data, request.resource.data) && valid(collection, request.resource.data))
+        || validReview(resource.data, request.resource.data)
+      );
+      allow delete: if isContent(collection) && own(resource.data.authorUid) && resource.data.status == 'pending';
+    }
+  }
+}

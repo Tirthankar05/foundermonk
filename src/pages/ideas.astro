@@ -1,0 +1,42 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+<SiteLayout title="Founder ideas — Founder Monk" description="Explore ideas shared by Founder Monk members, or submit your own for review." current="ideas">
+  <header class="wrap editorial-hero member-hero">
+    <p class="eyebrow">Ideas from the community</p>
+    <h1>What could <em>we build?</em></h1>
+    <p class="lede">A place for founders to share what they’re exploring, prototyping, or launching. Every idea is reviewed before it appears here.</p>
+    <div class="actions"><a class="button button-book" href="/submit/?type=ideas">Share an idea</a></div>
+  </header>
+  <section class="wrap editorial-body" aria-labelledby="ideas-title">
+    <h2 id="ideas-title">The idea board.</h2>
+    <p id="ideas-status" class="member-note" role="status">No community ideas are available yet.</p>
+    <ul id="approved-ideas" class="member-list"></ul>
+  </section>
+</SiteLayout>
+
+<script>
+  import { firebaseClient } from '../lib/firebase';
+  import { element, getApproved } from '../lib/contributions';
+  const client = firebaseClient();
+  if (client) void load(client.db);
+
+  async function load(db: NonNullable<ReturnType<typeof firebaseClient>>['db']) {
+    const status = document.getElementById('ideas-status')!;
+    status.textContent = 'Loading ideas…';
+    try {
+      const snapshot = await getApproved(db, 'ideas');
+      const items = document.getElementById('approved-ideas')!;
+      for (const item of [...snapshot.docs].sort((a, b) => b.data().reviewedAt.seconds - a.data().reviewedAt.seconds)) {
+        const data = item.data();
+        const card = element('li', undefined, 'member-panel idea-card');
+        card.append(element('p', data.stage, 'editorial-kicker'), element('h3', data.title), element('p', data.description), element('p', `By ${data.authorName}`, 'journal-meta'));
+        items.append(card);
+      }
+      status.textContent = 'No ideas have been published yet. Be the first to share one.';
+      status.hidden = !snapshot.empty;
+    } catch {
+      status.textContent = 'Ideas couldn’t be loaded. Try refreshing the page.';
+    }
+  }
+</script>

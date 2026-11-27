@@ -1,0 +1,171 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { regions } from '../data/meetups';
+---
+<SiteLayout title="Contribute — Founder Monk" description="Submit a journal post, meetup proposal, or founder idea for review." current="submit">
+  <header class="wrap editorial-hero member-hero">
+    <p class="eyebrow">Founder contributions</p>
+    <h1>Share what <em>you’re building.</em></h1>
+    <p class="lede">Send a journal draft, propose a meetup, or share an idea. A Founder Monk admin reviews every submission before it goes public.</p>
+  </header>
+  <div class="wrap editorial-body">
+    <p class="member-note" id="submit-status" role="status">Contributions become available when Firebase is connected.</p>
+    <a class="button button-book" id="submit-login" href="/account/" hidden>Sign in to contribute</a>
+    <a class="button button-book" id="submit-profile" href="/account/" hidden>Complete your profile</a>
+    <section class="member-panel member-submit" id="submit-panel" hidden aria-labelledby="submission-type">
+      <div class="member-filters" id="submit-types" aria-label="Contribution type">
+        <a class="text-link" href="/submit/?type=posts">Journal post</a>
+        <a class="text-link" href="/submit/?type=meetups">Meetup</a>
+        <a class="text-link" href="/submit/?type=ideas">Idea</a>
+      </div>
+      <h2 id="submission-type">New contribution.</h2>
+      <form class="member-form contribution-form" id="contribution-form">
+        <label>Title <input name="title" maxlength="140" required /></label>
+        <fieldset class="contribution-fields" data-fields="posts" disabled hidden>
+          <legend class="visually-hidden">Journal details</legend>
+          <label>Category
+            <select name="category" required><option value="">Choose a category</option><option>Founding</option><option>Product & development</option><option>Community</option><option>Other</option></select>
+          </label>
+          <label>Short excerpt <textarea name="excerpt" rows="2" maxlength="300" required></textarea></label>
+          <label>Post body (Markdown) <textarea name="body" rows="9" maxlength="20000" required></textarea></label>
+          <p class="member-help">Use Markdown for headings, lists, and links. HTML and embedded media won’t render.</p>
+        </fieldset>
+        <fieldset class="contribution-fields" data-fields="meetups" disabled hidden>
+          <legend class="visually-hidden">Meetup details</legend>
+          <div class="member-row">
+            <label>City <input name="city" autocomplete="address-level2" maxlength="100" required /></label>
+            <label>Country <input name="country" autocomplete="country-name" maxlength="100" required /></label>
+          </div>
+          <label>Region
+            <select name="region" required><option value="">Choose a region</option>{regions.map((region) => <option>{region}</option>)}</select>
+          </label>
+          <div class="member-row">
+            <label>Latitude <input type="number" name="lat" min="-90" max="90" step="any" inputmode="decimal" required /></label>
+            <label>Longitude <input type="number" name="lng" min="-180" max="180" step="any" inputmode="decimal" required /></label>
+          </div>
+          <p class="member-help">Use approximate city coordinates for the map pin, not a private address.</p>
+          <label>Date and time (your device’s time zone) <input type="datetime-local" name="date" required /></label>
+          <label>Public venue or format <input name="format" maxlength="180" required /></label>
+          <label>Meetup description <textarea name="description" rows="5" maxlength="4000" required></textarea></label>
+        </fieldset>
+        <fieldset class="contribution-fields" data-fields="ideas" disabled hidden>
+          <legend class="visually-hidden">Idea details</legend>
+          <label>Stage
+            <select name="stage" required><option value="">Choose a stage</option><option>Exploring</option><option>Prototyping</option><option>Launched</option></select>
+          </label>
+          <label>Idea description <textarea name="description" rows="6" maxlength="4000" required></textarea></label>
+        </fieldset>
+        <p class="member-help">Your display name will be shown publicly if this is approved. Don’t include private information.</p>
+        <button class="button button-book" type="submit">Send for review</button>
+      </form>
+    </section>
+  </div>
+</SiteLayout>
+
+<script>
+  import { onAuthStateChanged } from 'firebase/auth';
+  import { addDoc, collection, doc, getDoc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore/lite';
+  import { firebaseClient } from '../lib/firebase';
+  import { kindFrom } from '../lib/contributions';
+
+  const client = firebaseClient();
+  if (client) init(client);
+
+  function init({ auth, db }: NonNullable<ReturnType<typeof firebaseClient>>) {
+    const params = new URLSearchParams(location.search);
+    const kind = kindFrom(params.get('type')) ?? 'posts';
+    const edit = params.get('edit');
+    const form = document.querySelector<HTMLFormElement>('#contribution-form')!;
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const panel = document.getElementById('submit-panel')!;
+    const login = document.querySelector<HTMLAnchorElement>('#submit-login')!;
+    const profileLink = document.querySelector<HTMLAnchorElement>('#submit-profile')!;
+    const status = document.getElementById('submit-status')!;
+    const title = document.getElementById('submission-type')!;
+    const labels = { posts: 'journal post', meetups: 'meetup', ideas: 'idea' };
+    let authorName = '';
+    let saving = false;
+
+    const report = (text: string) => { status.hidden = !text; status.textContent = text; };
+    report('Checking your session…');
+    login.href = `/account/?next=${kind}`;
+    profileLink.href = login.href;
+    for (const fieldset of form.querySelectorAll<HTMLFieldSetElement>('[data-fields]')) {
+      fieldset.hidden = fieldset.disabled = fieldset.dataset.fields !== kind;
+    }
+    panel.querySelector(`a[href="/submit/?type=${kind}"]`)?.setAttribute('aria-current', 'page');
+    title.textContent = edit ? `Edit your ${labels[kind]}.` : `New ${labels[kind]}.`;
+
+    onAuthStateChanged(auth, async (user) => {
+      panel.hidden = true;
+      profileLink.hidden = true;
+      login.hidden = !!user;
+      authorName = '';
+      form.reset();
+      if (!user) { report('Sign in or create an account to submit something for review.'); return; }
+      try {
+        const profile = await getDoc(doc(db, 'profiles', user.uid));
+        if (auth.currentUser?.uid !== user.uid) return;
+        authorName = profile.data()?.displayName ?? '';
+        if (!authorName) {
+          profileLink.hidden = false;
+          report('Save a display name on your profile first.');
+          return;
+        }
+        if (edit) {
+          if (!/^[a-zA-Z0-9_-]{1,150}$/.test(edit)) { report('This submission can’t be edited.'); return; }
+          const snapshot = await getDoc(doc(db, kind, edit));
+          if (auth.currentUser?.uid !== user.uid) return;
+          const data = snapshot.data();
+          if (!data || data.authorUid !== user.uid || data.status !== 'pending') {
+            report('Only your own pending submissions can be edited.');
+            return;
+          }
+          for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')) {
+            if (field.name === 'date') {
+              const date = data.date.toDate() as Date;
+              field.value = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            } else {
+              field.value = String(data[field.name] ?? '');
+            }
+          }
+        }
+        report('');
+        panel.hidden = false;
+      } catch {
+        if (auth.currentUser?.uid === user.uid) report('Couldn’t load this form. The submission may be unavailable.');
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!auth.currentUser || !authorName || saving) return;
+      const { uid } = auth.currentUser;
+      const data: Record<string, string | number | Timestamp> = Object.fromEntries(
+        [...new FormData(form)].map(([key, value]) => [key, String(value).trim()]),
+      );
+      if (Object.values(data).some((value) => value === '')) { report('Complete all submission fields.'); return; }
+      if (kind === 'meetups') {
+        const date = new Date(String(data.date));
+        if (!Number.isFinite(date.getTime())) { report('Enter a valid meetup date and time.'); return; }
+        data.lat = Number(data.lat);
+        data.lng = Number(data.lng);
+        data.date = Timestamp.fromDate(date);
+      }
+      saving = submit.disabled = true;
+      report('Sending for review…');
+      try {
+        if (edit) await updateDoc(doc(db, kind, edit), { ...data, updatedAt: serverTimestamp() });
+        else await addDoc(collection(db, kind), {
+          ...data, authorUid: uid, authorName, status: 'pending',
+          createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+        location.assign('/account/#submissions-title');
+      } catch {
+        report('Couldn’t save your submission. Check the fields or whether it’s already been reviewed, then try again.');
+      } finally {
+        saving = submit.disabled = false;
+      }
+    });
+  }
+</script>

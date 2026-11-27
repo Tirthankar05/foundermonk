@@ -1,6 +1,6 @@
 # Founder Monk
 
-Static marketing site for Founder Monk, built with Astro and plain CSS. Requires Node.js 22.12 or later.
+Static marketing and community site for Founder Monk, built with Astro and plain CSS. Requires Node.js 24.12 or later.
 
 ```sh
 npm ci
@@ -14,10 +14,34 @@ npm run build
 npm test
 ```
 
-The deployable files are in `dist/`. The contact and community interest links open the visitor’s email client. Social links can be added to the “Social media” section in `src/pages/index.astro` once the channels launch.
+The deployable files are in `dist/`. Without Firebase settings the site still renders, including its starter journal articles and proposed meetup hubs. Social links can be added to the “Social media” section in `src/pages/index.astro` once the channels launch.
 
 Project inquiries are sent through FormSubmit to `foundermonk@gmail.com`. Before relying on live delivery, make a test inquiry with non-sensitive details, confirm FormSubmit’s activation email from the recipient inbox if prompted, and verify that a subsequent test arrives. If JavaScript is unavailable or the form cannot confirm submission, visitors can send the inquiry through their own email client instead.
 
-Community interest, meetup proposals, and journal submissions use the same inbox. Submission does not add a member to a directory, schedule an event, or publish a post. The approval workflow is not implemented. Published journal entries live in `src/content/journal/`; proposed meetup hubs live in `src/data/meetups.ts`.
+The Join the Community form also uses FormSubmit. Member accounts, journal submissions, meetup proposals, and ideas use Firebase. Submissions begin private and pending; only approved submissions appear on the public journal, map, or idea board. Starter articles live in `src/content/journal/`; proposed meetup hubs live in `src/data/meetups.ts`.
+
+## Local Firebase development
+
+Install Java 21 or later and ensure it is on your PATH. Use the demo project so this workflow never touches a live Firebase project. Run these commands in separate terminals:
+
+```sh
+npm run emulators
+PUBLIC_FIREBASE_USE_EMULATORS=true npm run dev -- --host 0.0.0.0 --port 4321
+```
+
+Open `http://localhost:4321/account/`, sign up and save a display name before contributing. To test moderation, create a separate account with `foundermonk@gmail.com`, send its verification email, and open the verification link printed by the Auth emulator. Click “I’ve verified my email” on the account page, then open `/admin/`. Use a different browser profile to keep the submitting account signed in separately. Stop the running emulators before using `npm run test:rules`, which launches a fresh Firestore emulator.
+
+## Live Firebase
+
+1. Create a Firebase project, register a web app, create a Firestore database, and enable Email/Password and Google sign-in in Authentication. Add the deployed hostname to Authentication’s authorized domains.
+2. Copy the settings in `.env.example` from the web app configuration into your local environment or the hosting provider’s build environment. Leave `PUBLIC_FIREBASE_USE_EMULATORS` unset or false.
+3. Sign in to Firebase CLI and deploy the rules using the real project ID, not the demo alias:
+
+   ```sh
+   npx firebase login
+   npx firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
+   ```
+
+4. Build and deploy the Astro site. Sign in and verify `foundermonk@gmail.com` to moderate submissions. A Firebase project operator can grant another account moderation access by creating `admins/<Firebase Auth UID>` in the Firestore console. Users cannot grant themselves that access.
 
 The local meetup-map SVG is derived from [Natural Earth 1:110m Land](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/), a public-domain map dataset.
