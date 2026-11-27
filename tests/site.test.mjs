@@ -41,6 +41,27 @@ test('the built site includes the supplied branding and both email actions', asy
   }
 });
 
+test('the products showcase links to both official sites and ships both product logos', async () => {
+  const home = await readFile(new URL('index.html', dist), 'utf8');
+  const community = await readFile(new URL('community/index.html', dist), 'utf8');
+  const showcase = home.match(/<section id="products"[^>]*>(.*?)<\/section>/s)?.[1];
+  assert.ok(showcase);
+  assert.match(home, /href="#products">Products<\/a>/);
+  assert.match(community, /href="\/#products">Products<\/a>/);
+  for (const [name, logo, website] of [
+    ['Thirty', 'thirty-logo.svg', 'https://tirthankar05.github.io/thirty-site/'],
+    ['Wind Mind', 'wind-mind-logo.png', 'https://wind-mind.com/'],
+  ]) {
+    const cards = [...showcase.matchAll(/<article\b[^>]*>(.*?)<\/article>/gs)];
+    const card = cards.find(([, html]) => html.includes(`>${name}</h3>`))?.[1];
+    assert.ok(card, `Missing product: ${name}`);
+    assert.ok(card.includes(`src="/${logo}"`));
+    assert.ok(card.includes(`href="${website}" target="_blank" rel="noopener noreferrer"`));
+    assert.match(card, /Coming soon/);
+    assert.ok((await readFile(new URL(logo, dist))).length > 0);
+  }
+});
+
 test('the header and hero open an inquiry and retain the email fallback', async () => {
   const html = await readFile(new URL('index.html', dist), 'utf8');
   const header = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1];
