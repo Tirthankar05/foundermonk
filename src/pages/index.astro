@@ -1,4 +1,5 @@
 ---
+import '@fontsource/caveat/latin-600.css';
 import '../styles/global.css';
 import InquiryDialog from '../components/InquiryDialog.astro';
 
@@ -27,28 +28,28 @@ const services = [
     description: 'Turn an idea into a website or app, finish a prototype, or add a feature your users need.',
     label: 'Plan a build',
     topic: topics.website,
-    icon: 'M11 11h10v10H11z M11 11H7.5A3.5 3.5 0 1 1 11 7.5V11Zm10 0V7.5a3.5 3.5 0 1 1 3.5 3.5H21Zm0 10h3.5a3.5 3.5 0 1 1-3.5 3.5V21Zm-10 0v3.5A3.5 3.5 0 1 1 7.5 21H11Z',
+    icon: 'M6 24 9 16 22 4q2-2 4 0l2 2q2 2 0 4L15 23 6 24Zm3-8 6 7M20 6l6 6M4 28q10-2 24 0',
   },
   {
     title: 'Launch your MVP',
     description: 'Choose the features that matter most and ship a first version for the web, iOS, or Android so you can learn from real users sooner.',
     label: 'Start an MVP',
     topic: topics.mvp,
-    icon: 'm18 4-10 14h7l-1 10 10-14h-7l1-10Z',
+    icon: 'M3 11q12-4 26-7l-7 23-7-8L3 11Zm12 8L29 4M15 19l-2 7 5-4M5 19l-2 3m6 3-2 4',
   },
   {
     title: 'Keep it running',
     description: 'Find out what’s breaking, get a clear repair plan, and get ongoing help with bugs, updates, and releases.',
     label: 'Discuss maintenance',
     topic: topics.maintenance,
-    icon: 'M27 16a11 11 0 1 1-22 0 11 11 0 0 1 22 0Zm-5 0a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
+    icon: 'M25 11q-2-6-9-6C8 5 4 10 4 16m0 0 4-4m-4 4-2-5m5 9q2 6 9 6c7 0 12-5 12-11m0 0-4 4m4-4 2 5m-17-4 2 2 5-5',
   },
   {
     title: 'Technical review',
     description: 'Get a second opinion on your existing platform, code, or architecture and a clear list of what to fix first.',
     label: 'Request a review',
     topic: topics.review,
-    icon: 'M22 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2.3 5.7 6.3 6.3',
+    icon: 'M22 13q0 8-9 9-9 0-9-9 0-8 8-9 9-1 10 9Zm-3 7 8 8m-18-14q-1-4 3-5',
   },
 ];
 ---
@@ -59,7 +60,7 @@ const services = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Founder Monk builds websites and iOS and Android apps, and is bringing founders around the world together to support one another." />
-    <meta name="theme-color" content="#f9f7f0" />
+    <meta name="theme-color" content="#faf5e9" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>Founder Monk — Websites, Apps &amp; Founder Community</title>
   </head>
@@ -79,17 +80,23 @@ const services = [
       <section class="hero wrap" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="eyebrow">An independent digital studio</p>
-          <h1 id="hero-title">Build what<br /> <em>matters.</em></h1>
+          <h1 id="hero-title">Build what<br /> <em class="hero-emphasis" data-sketch>matters.<svg class="hero-underline sketch" viewBox="0 0 300 26" preserveAspectRatio="none" aria-hidden="true"><path class="sketch-stroke" pathLength="1" d="M4 16C72 2 204 0 295 10M23 22C97 9 203 8 270 15" /></svg></em></h1>
           <p class="lede">We build websites and mobile apps, and we’re bringing founders around the world together to help one another reach their goals.</p>
           <div class="actions">
             <a class="button button-book" href={callHref} data-inquiry-trigger>Book a Call</a>
             <a class="text-link" href="#community">Meet the community <span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <figure class="brand-plate">
-          <img src="/founder-monk-logo.png" alt="Founder Monk logo" width="1298" height="1212" fetchpriority="high" />
-          <figcaption><span>FOUNDER MONK</span><span>DESIGN · DEVELOPMENT · COMMUNITY</span></figcaption>
-        </figure>
+        <div class="hero-art">
+          <figure class="brand-plate">
+            <img src="/founder-monk-logo.png" alt="Founder Monk logo" width="1298" height="1212" fetchpriority="high" />
+            <figcaption><span>FOUNDER MONK</span><span>DESIGN · DEVELOPMENT · COMMUNITY</span></figcaption>
+          </figure>
+          <div class="hero-note hand" data-sketch aria-hidden="true">
+            <svg class="sketch" viewBox="0 0 72 44"><path class="sketch-stroke" pathLength="1" d="M68 37C44 45 21 33 9 8m-4 17L8 6l18 6" /></svg>
+            <span>Make it real.</span>
+          </div>
+        </div>
       </section>
 
       <section id="about" class="wrap section about" aria-labelledby="about-title">
@@ -102,8 +109,15 @@ const services = [
 
       <section id="services" class="services section" aria-labelledby="services-title">
         <div class="wrap">
-          <p class="eyebrow">02 / Services</p>
-          <h2 id="services-title">How we can help.</h2>
+          <div class="services-heading">
+            <div>
+              <p class="eyebrow">02 / Services</p>
+              <h2 id="services-title">How we can help.</h2>
+            </div>
+            <p class="services-note hand" data-sketch aria-hidden="true">From idea to what’s next
+              <svg class="sketch" viewBox="0 0 68 50"><path class="sketch-stroke" pathLength="1" d="M63 6C35 4 17 17 11 40m-5-12 4 14 15-6" /></svg>
+            </p>
+          </div>
           <div class="service-grid">
             {services.map(({ title, description, label, topic, icon }) => (
               <article class="service-card">
@@ -125,21 +139,21 @@ const services = [
             <p class="lede">We’re building a community where founders across the globe can ask for advice, share what works, and help each other reach their goals. Email us if you’d like to be part of it.</p>
             <a class="button button-light" href={`mailto:${email}?subject=Founder%20Monk%20community`}>Express interest <span aria-hidden="true">↗</span></a>
           </div>
-          <svg class="globe" viewBox="0 0 360 360" fill="none" aria-hidden="true">
-            <circle cx="180" cy="180" r="134" />
-            <circle cx="180" cy="180" r="154" stroke-dasharray="2 7" />
-            <ellipse cx="180" cy="180" rx="89" ry="134" />
-            <ellipse cx="180" cy="180" rx="41" ry="134" />
-            <ellipse cx="180" cy="180" rx="134" ry="86" />
-            <ellipse cx="180" cy="180" rx="134" ry="39" />
-            <path d="M46 180h268M180 46v268" />
-            <g class="globe-points">
-              <circle cx="99" cy="209" r="5" />
-              <circle cx="180" cy="94" r="5" />
-              <circle cx="260" cy="151" r="5" />
-              <circle cx="217" cy="262" r="5" />
-            </g>
-          </svg>
+          <div class="community-art" data-sketch aria-hidden="true">
+            <svg class="globe sketch" viewBox="0 0 392 275">
+              <path class="globe-outline sketch-stroke" pathLength="1" d="M291 130C293 187 252 229 196 230c-55 1-99-42-100-95-1-56 41-101 97-102 57-1 97 42 98 97Z" />
+              <path class="globe-lands sketch-stroke" pathLength="1" d="M143 46l8 12-6 13 12 10-4 13-17 5-13 14 12 11 14 1 4 14 18 5 8 11-7 15-16 9-8 22-8-10 1-21-6-17 7-10-15-12-15-2-15-16m92-77-10 14 5 11-10 12 12 8 13-16 19-6 16-15m-6 44 9 7 18 1 9 14 18 7m-68 17-10-11 3-14 24-12 11 11 1 12 14 14-7 13-11 2-3 17-17 17-7-9 1-17-10-10 2-14-9-1Zm44 47 13 1 6-8 10 6" />
+              <path class="globe-orbit sketch-stroke" pathLength="1" d="M120 197C77 222 43 229 36 216c-14-26 36-83 110-133S294 9 323 25c21 11 5 40-18 65M62 70c-9 34 54 84 139 111 58 18 110 24 141 12 15-6 16-20 4-31" />
+              <path class="globe-sparks" d="M57 34q1 14 14 16-13 1-16 14-1-13-13-16 13-1 15-14Zm271 83q2 12 13 14-12 1-14 12-2-11-12-13 11-1 13-13ZM78 245l7-6m-4 15 12-8m229-11 8 6m-14 1 7 9" />
+              <g class="globe-points">
+                <circle cx="135" cy="114" r="4.5" />
+                <circle cx="219" cy="98" r="4" />
+                <circle cx="162" cy="169" r="3.5" />
+                <circle cx="265" cy="125" r="4.5" />
+              </g>
+            </svg>
+            <span class="hand">Better together.</span>
+          </div>
         </div>
       </section>
 
@@ -149,11 +163,14 @@ const services = [
           <h2 id="social-title">Find us on social media soon.</h2>
           <p>Our social channels aren’t live yet. We’ll share the links here when they launch.</p>
         </div>
-        <span class="status">Coming soon</span>
+        <span class="status" data-sketch>Coming soon
+          <svg class="sketch" viewBox="0 0 160 56" preserveAspectRatio="none" aria-hidden="true"><path class="sketch-stroke" pathLength="1" d="M141 11C119-3 43 0 15 16-9 29 10 47 55 51c43 4 87-3 99-19 7-9 0-18-13-23" /></svg>
+        </span>
       </section>
 
       <section id="contact" class="section contact" aria-labelledby="contact-title">
-        <div class="wrap">
+        <div class="wrap contact-paper">
+          <svg class="contact-doodle sketch" viewBox="0 0 126 85" data-sketch aria-hidden="true"><path class="sketch-stroke" pathLength="1" d="M26 24q31-3 68-1l2 43q-36 4-70 0l-1-42Zm1 1 34 28 33-29M28 65l22-21m44 21L73 44M2 29l13-1M6 42l10-1m89-36q1 11 11 13-11 0-12 11-1-10-11-12 10 0 12-12Z" /></svg>
           <p class="eyebrow">05 / Contact</p>
           <h2 id="contact-title">Let’s talk about your idea.</h2>
           <p class="lede">Have a project in mind or a question about the community?</p>
@@ -172,3 +189,20 @@ const services = [
     <InquiryDialog {email} {callHref} topics={Object.values(topics)} />
   </body>
 </html>
+
+<script>
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const sketches = new IntersectionObserver((entries, observer) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add('is-drawn');
+        observer.unobserve(target);
+      }
+    });
+
+    for (const sketch of document.querySelectorAll('[data-sketch]')) {
+      sketch.classList.add('sketch-ready');
+      sketches.observe(sketch);
+    }
+  }
+</script>

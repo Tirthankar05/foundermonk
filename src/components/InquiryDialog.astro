@@ -139,7 +139,7 @@ const { email, callHref, topics } = Astro.props;
     overscroll-behavior: contain;
     border: 1px solid var(--line);
     border-radius: .5rem;
-    background: var(--paper);
+    background: var(--grain), var(--paper);
     color: var(--ink);
     box-shadow: 0 1rem 3rem #061c1266;
   }
@@ -153,7 +153,7 @@ const { email, callHref, topics } = Astro.props;
     padding-top: max(3.5rem, 4vw);
   }
   .inquiry-panel h2 { max-width: 12ch; }
-  .inquiry-panel h2 em { color: var(--green); }
+  .inquiry-panel h2 em { color: var(--green); text-decoration: underline wavy #c76932 .06em; text-underline-offset: .17em; }
   #inquiry-intro { margin-top: 1rem; color: var(--body); }
   .inquiry-close {
     position: absolute;

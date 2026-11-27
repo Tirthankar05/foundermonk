@@ -73,3 +73,13 @@ test('the services preselect topics offered by the project inquiry form', async 
   assert.match(dialog, /<textarea name="details"/);
   assert.match(dialog, /<input name="_honey"/);
 });
+
+test('the redesign ships its paper texture and keeps the drawings decorative', async () => {
+  const html = await readFile(new URL('index.html', dist), 'utf8');
+  const grain = await readFile(new URL('paper-grain.svg', dist), 'utf8');
+
+  assert.match(grain, /<feTurbulence\b/);
+  assert.match(html, /<svg class="hero-underline sketch"[^>]+aria-hidden="true"/);
+  assert.match(html, /<div class="community-art" data-sketch aria-hidden="true">/);
+  assert.match(html, /<svg class="contact-doodle sketch"[^>]+aria-hidden="true"/);
+});
