@@ -1,0 +1,36 @@
+---
+import { getCollection, render } from 'astro:content';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import JournalCard from '../../components/JournalCard.astro';
+import { readingTime } from '../../data/journal';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('journal')).sort((a, b) => a.data.order - b.data.order);
+  return posts.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry, related: posts.filter((post) => post.id !== entry.id) },
+  }));
+}
+const { entry, related } = Astro.props;
+const { Content } = await render(entry);
+const { title, description, author, tags } = entry.data;
+---
+
+<SiteLayout title={`${title} — Founder Monk`} description={description} current="blog">
+  <article class="wrap journal-post">
+    <a class="text-link back-link" href="/blog/">← Back to the journal</a>
+    <header class="post-header">
+      <p class="eyebrow">{tags.join(' / ')}</p>
+      <h1>{title}</h1>
+      <p class="lede">{description}</p>
+      <p class="journal-meta">{author} <span aria-hidden="true">·</span> {readingTime(entry.body)}</p>
+    </header>
+    <div class="post-prose"><Content /></div>
+  </article>
+  <section class="wrap editorial-body related" aria-labelledby="related-title">
+    <h2 id="related-title">More field notes.</h2>
+    <div class="journal-grid journal-grid-two">
+      {related.map((post) => <JournalCard entry={post} />)}
+    </div>
+  </section>
+</SiteLayout>

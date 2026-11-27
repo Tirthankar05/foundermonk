@@ -83,3 +83,40 @@ test('the redesign ships its paper texture and keeps the drawings decorative', a
   assert.match(html, /<div class="community-art" data-sketch aria-hidden="true">/);
   assert.match(html, /<svg class="contact-doodle sketch"[^>]+aria-hidden="true"/);
 });
+
+test('the journal links to three founder-authored posts and keeps submissions separate', async () => {
+  const home = await readFile(new URL('index.html', dist), 'utf8');
+  const blog = await readFile(new URL('blog/index.html', dist), 'utf8');
+  const links = [...new Set([...blog.matchAll(/href="\/blog\/([^"]+)\/"/g)].map(([, slug]) => slug))];
+  assert.match(home, /From the journal/);
+  assert.match(blog, /Featured story/);
+  assert.match(blog, /review every submission before publication/);
+  assert.match(blog, /name="_subject" value="New blog submission — pending approval"/);
+  assert.match(blog, /name="draft_or_link"/);
+  assert.equal(links.length, 3);
+  for (const slug of links) {
+    const article = await readFile(new URL(`blog/${slug}/index.html`, dist), 'utf8');
+    assert.match(article, /Founder Monk Team/);
+    assert.match(article, /\d+ min read/);
+    assert.match(article, /class="post-prose"/);
+  }
+});
+
+test('community map pins target the city list and keep interest separate from confirmed events', async () => {
+  const home = await readFile(new URL('index.html', dist), 'utf8');
+  const community = await readFile(new URL('community/index.html', dist), 'utf8');
+  const map = await readFile(new URL('world-land.svg', dist), 'utf8');
+  assert.match(map, /viewBox="0 0 1000 460"/);
+  assert.match(home, /data-dialog="join-community">Meet the community/);
+  assert.match(home, /data-dialog="join-community">Express interest/);
+  assert.match(community, /proposed hubs, not scheduled events/);
+  assert.match(community, /<select id="meetup-region"/);
+  const pins = [...community.matchAll(/href="#hub-([^"]+)" class="map-pin"/g)];
+  assert.ok(pins.length > 1);
+  for (const [, city] of pins) {
+    assert.ok(community.includes(`id="hub-${city}"`));
+    assert.ok(community.includes(`data-summary="${city}"`));
+  }
+  assert.match(community, /name="_subject" value="New Founder Monk community member"/);
+  assert.match(community, /name="_subject" value="New Founder Monk meetup proposal"/);
+});

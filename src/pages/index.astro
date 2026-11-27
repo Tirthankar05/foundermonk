@@ -1,27 +1,11 @@
 ---
-import '@fontsource/caveat/latin-600.css';
-import '../styles/global.css';
-import InquiryDialog from '../components/InquiryDialog.astro';
+import { getCollection } from 'astro:content';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import CommunityForms from '../components/CommunityForms.astro';
+import JournalCard from '../components/JournalCard.astro';
+import { email, callHref, topics } from '../data/site';
 
-const email = 'foundermonk@gmail.com';
-const callSubject = encodeURIComponent('Book a call');
-const callBody = encodeURIComponent('Hi Founder Monk,\r\n\r\nI’d like to book a call to discuss my idea. Here’s a little about it:\r\n\r\n');
-const callHref = `mailto:${email}?subject=${callSubject}&body=${callBody}`;
-const navigation = [
-  { href: '#about', label: 'About' },
-  { href: '#services', label: 'Services' },
-  { href: '#community', label: 'Community' },
-  { href: '#contact', label: 'Contact' },
-];
-const topics = {
-  website: 'Build a website',
-  app: 'Build an iOS/Android app',
-  mvp: 'Launch an MVP',
-  maintenance: 'Maintenance & support',
-  review: 'Technical review',
-  community: 'Join the community',
-  other: 'Other',
-};
+const journal = (await getCollection('journal')).sort((a, b) => a.data.order - b.data.order);
 const services = [
   {
     title: 'Build your platform',
@@ -54,29 +38,7 @@ const services = [
 ];
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Founder Monk builds websites and iOS and Android apps, and is bringing founders around the world together to support one another." />
-    <meta name="theme-color" content="#faf5e9" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <title>Founder Monk — Websites, Apps &amp; Founder Community</title>
-  </head>
-  <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
-      <div class="wrap header-inner">
-        <a class="wordmark" href="#" aria-label="Founder Monk home">Founder Monk<span>.</span></a>
-        <nav aria-label="Main navigation">
-          {navigation.map(({ href, label }) => <a href={href}>{label}</a>)}
-          <a class="button button-book" href={callHref} data-inquiry-trigger>Book a Call</a>
-        </nav>
-      </div>
-    </header>
-
-    <main id="main">
+<SiteLayout title="Founder Monk — Websites, Apps & Founder Community" description="Founder Monk builds websites and iOS and Android apps, and is bringing founders around the world together to support one another.">
       <section class="hero wrap" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="eyebrow">An independent digital studio</p>
@@ -84,7 +46,7 @@ const services = [
           <p class="lede">We build websites and mobile apps, and we’re bringing founders around the world together to help one another reach their goals.</p>
           <div class="actions">
             <a class="button button-book" href={callHref} data-inquiry-trigger>Book a Call</a>
-            <a class="text-link" href="#community">Meet the community <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="/community/" data-dialog="join-community">Meet the community <span aria-hidden="true">↗</span></a>
           </div>
         </div>
         <div class="hero-art">
@@ -136,8 +98,11 @@ const services = [
           <div class="community-copy">
             <p class="eyebrow">03 / Global founder community</p>
             <h2 id="community-title">Build with other founders.</h2>
-            <p class="lede">We’re building a community where founders across the globe can ask for advice, share what works, and help each other reach their goals. Email us if you’d like to be part of it.</p>
-            <a class="button button-light" href={`mailto:${email}?subject=Founder%20Monk%20community`}>Express interest <span aria-hidden="true">↗</span></a>
+            <p class="lede">We’re building a community where founders across the globe can ask for advice, share what works, and help each other reach their goals.</p>
+            <div class="community-actions">
+              <a class="button button-light" href={`mailto:${email}?subject=Founder%20Monk%20community`} data-dialog="join-community">Express interest <span aria-hidden="true">↗</span></a>
+              <a class="text-link" href="/community/#meetups">Explore the meetup map <span aria-hidden="true">↗</span></a>
+            </div>
           </div>
           <div class="community-art" data-sketch aria-hidden="true">
             <svg class="globe sketch" viewBox="0 0 392 275">
@@ -154,6 +119,19 @@ const services = [
             </svg>
             <span class="hand">Better together.</span>
           </div>
+        </div>
+      </section>
+
+      <section class="wrap section" aria-labelledby="journal-title">
+        <div class="editorial-heading">
+          <div>
+            <p class="eyebrow">The Founder Monk journal</p>
+            <h2 id="journal-title">From the journal.</h2>
+          </div>
+          <a class="text-link" href="/blog/">Explore the journal <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="journal-grid">
+          {journal.map((entry) => <JournalCard {entry} />)}
         </div>
       </section>
 
@@ -177,18 +155,8 @@ const services = [
           <a class="text-link email" href={`mailto:${email}`}>{email} <span aria-hidden="true">↗</span></a>
         </div>
       </section>
-    </main>
-
-    <footer class="site-footer">
-      <div class="wrap footer-inner">
-        <a class="wordmark" href="#" aria-label="Founder Monk home">Founder Monk<span>.</span></a>
-        <small>&copy; {new Date().getFullYear()} Founder Monk</small>
-        <a class="text-link" href="#">Back to top <span aria-hidden="true">↑</span></a>
-      </div>
-    </footer>
-    <InquiryDialog {email} {callHref} topics={Object.values(topics)} />
-  </body>
-</html>
+  <CommunityForms />
+</SiteLayout>
 
 <script>
   if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

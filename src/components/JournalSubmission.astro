@@ -1,0 +1,19 @@
+---
+import IntakeDialog from './IntakeDialog.astro';
+---
+<IntakeDialog id="journal-submission" label="Contribute to the journal" title="Write for Founder Monk."
+  intro="Bring us a lesson from building something. We’ll review your submission before anything is published."
+  subject="New blog submission — pending approval" submit="Send for review" success="Thanks! Your submission was sent for review. It is not published.">
+  <label>Post title <input name="title" maxlength="180" required /></label>
+  <label>Category
+    <select name="category" required>
+      <option value="">Choose a category</option>
+      <option>Founding</option>
+      <option>Product & development</option>
+      <option>Community</option>
+      <option>Other</option>
+    </select>
+  </label>
+  <label>Draft or shareable link <textarea name="draft_or_link" rows="4" maxlength="10000" required></textarea></label>
+  <label>Short author bio <textarea name="bio" rows="2" maxlength="500" required></textarea></label>
+</IntakeDialog>

@@ -1,0 +1,27 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { readingTime } from '../data/journal';
+
+interface Props {
+  entry: CollectionEntry<'journal'>;
+  featured?: boolean;
+}
+const { entry, featured = false } = Astro.props;
+const { title, description, tags, author, illustration } = entry.data;
+const art = {
+  compass: 'M102 79C102 50 126 29 160 28c32-2 57 24 57 52 0 30-25 54-57 54-34 0-57-24-58-55Zm58-67v23m0 89v23M88 80h22m101 0h23m-49-28-12 36-35 21 10-38 37-19Zm-37 19 25 17m-12-8 3 3m-43-37 8 7m61 59 8 7',
+  'paper-plane': 'M91 69q65-25 139-42l-37 103-37-33-65-28Zm65 28 74-70m-74 70-12 31 26-20M70 109q-17 13-2 24 11 8 29-4m14-8 16-10m80 32 16-4',
+  table: 'M93 65c0-20 30-31 67-31 36 0 67 12 67 32s-30 32-67 32-67-13-67-33Zm0 0v12c1 20 31 32 67 33 37 0 66-13 67-33V66m-119 29-2 38m108-38 3 39m-58-25v30m-33-74q15-13 30-6m17 1 13 5m-89-36-12-9m-2 22-13-4m153 1 14-10m-9 23 19-5',
+};
+---
+<article class:list={['journal-card', { 'journal-feature': featured }]}>
+  <div class={`journal-art art-${illustration}`} aria-hidden="true">
+    <svg class="sketch" viewBox="0 0 320 160"><path d={art[illustration]} /><path class="art-spark" d="M251 28q2 13 14 15-12 1-14 13-2-12-14-13 12-2 14-15ZM62 54l4 13m-10-5 16-3" /></svg>
+  </div>
+  <div class="journal-card-copy">
+    <p class="editorial-kicker">{featured && <>Featured story <span aria-hidden="true">·</span> </>}{tags.join(' / ')}</p>
+    <h3><a href={`/blog/${entry.id}/`}>{title}</a></h3>
+    <p>{description}</p>
+    <p class="journal-meta">{author} <span aria-hidden="true">·</span> {readingTime(entry.body)}</p>
+  </div>
+</article>
