@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import InquiryDialog from '../components/InquiryDialog.astro';
 
 const email = 'foundermonk@gmail.com';
 const callSubject = encodeURIComponent('Book a call');
@@ -11,16 +12,43 @@ const navigation = [
   { href: '#community', label: 'Community' },
   { href: '#contact', label: 'Contact' },
 ];
+const topics = {
+  website: 'Build a website',
+  app: 'Build an iOS/Android app',
+  mvp: 'Launch an MVP',
+  maintenance: 'Maintenance & support',
+  review: 'Technical review',
+  community: 'Join the community',
+  other: 'Other',
+};
 const services = [
   {
-    title: 'Website development',
-    platform: 'WEB',
-    description: 'From a first landing page to a full website, we build responsive, easy-to-use sites that make it clear what you offer and how to get in touch.',
+    title: 'Build your platform',
+    description: 'Turn an idea into a website or app, finish a prototype, or add a feature your users need.',
+    label: 'Plan a build',
+    topic: topics.website,
+    icon: 'M11 11h10v10H11z M11 11H7.5A3.5 3.5 0 1 1 11 7.5V11Zm10 0V7.5a3.5 3.5 0 1 1 3.5 3.5H21Zm0 10h3.5a3.5 3.5 0 1 1-3.5 3.5V21Zm-10 0v3.5A3.5 3.5 0 1 1 7.5 21H11Z',
   },
   {
-    title: 'Mobile app development',
-    platform: 'iOS & ANDROID',
-    description: 'We design and develop apps for iPhone and Android, with a focus on making the things people do most feel simple.',
+    title: 'Launch your MVP',
+    description: 'Choose the features that matter most and ship a first version for the web, iOS, or Android so you can learn from real users sooner.',
+    label: 'Start an MVP',
+    topic: topics.mvp,
+    icon: 'm18 4-10 14h7l-1 10 10-14h-7l1-10Z',
+  },
+  {
+    title: 'Keep it running',
+    description: 'Find out what’s breaking, get a clear repair plan, and get ongoing help with bugs, updates, and releases.',
+    label: 'Discuss maintenance',
+    topic: topics.maintenance,
+    icon: 'M27 16a11 11 0 1 1-22 0 11 11 0 0 1 22 0Zm-5 0a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
+  },
+  {
+    title: 'Technical review',
+    description: 'Get a second opinion on your existing platform, code, or architecture and a clear list of what to fix first.',
+    label: 'Request a review',
+    topic: topics.review,
+    icon: 'M22 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2.3 5.7 6.3 6.3',
   },
 ];
 ---
@@ -42,7 +70,7 @@ const services = [
         <a class="wordmark" href="#" aria-label="Founder Monk home">Founder Monk<span>.</span></a>
         <nav aria-label="Main navigation">
           {navigation.map(({ href, label }) => <a href={href}>{label}</a>)}
-          <a class="button button-book" href={callHref}>Book a Call</a>
+          <a class="button button-book" href={callHref} data-inquiry-trigger>Book a Call</a>
         </nav>
       </div>
     </header>
@@ -54,7 +82,7 @@ const services = [
           <h1 id="hero-title">Build what<br /> <em>matters.</em></h1>
           <p class="lede">We build websites and mobile apps, and we’re bringing founders around the world together to help one another reach their goals.</p>
           <div class="actions">
-            <a class="button button-book" href={callHref}>Book a Call</a>
+            <a class="button button-book" href={callHref} data-inquiry-trigger>Book a Call</a>
             <a class="text-link" href="#community">Meet the community <span aria-hidden="true">↗</span></a>
           </div>
         </div>
@@ -74,21 +102,15 @@ const services = [
 
       <section id="services" class="services section" aria-labelledby="services-title">
         <div class="wrap">
-          <p class="eyebrow">02 / Our services</p>
-          <h2 id="services-title">Websites and mobile apps.</h2>
+          <p class="eyebrow">02 / Services</p>
+          <h2 id="services-title">How we can help.</h2>
           <div class="service-grid">
-            {services.map(({ title, platform, description }, index) => (
+            {services.map(({ title, description, label, topic, icon }) => (
               <article class="service-card">
-                <div class="service-top">
-                  {index === 0 ? (
-                    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="2"/><path d="M3 11h26m-21-3h1m3 0h1m3 0h1"/></svg>
-                  ) : (
-                    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="9" y="3" width="14" height="26" rx="3"/><path d="M14 7h4m-3 18h2"/></svg>
-                  )}
-                  <span>{platform}</span>
-                </div>
+                <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d={icon} /></svg>
                 <h3>{title}</h3>
                 <p>{description}</p>
+                <a class="text-link" href={callHref} data-inquiry-trigger={topic}>{label}</a>
               </article>
             ))}
           </div>
@@ -147,5 +169,6 @@ const services = [
         <a class="text-link" href="#">Back to top <span aria-hidden="true">↑</span></a>
       </div>
     </footer>
+    <InquiryDialog {email} {callHref} topics={Object.values(topics)} />
   </body>
 </html>

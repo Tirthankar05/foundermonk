@@ -15,8 +15,8 @@ test('the static homepage exposes its sections and working navigation targets', 
   for (const anchor of anchors) {
     assert.ok(ids.includes(anchor), `Broken navigation target: ${anchor}`);
   }
-  assert.match(html, /Website development/);
-  assert.match(html, /iOS &amp; ANDROID/i);
+  assert.match(html, /How we can help/);
+  assert.match(html, /web, iOS, or Android/);
   assert.match(html, /Coming soon/);
 });
 
@@ -33,13 +33,13 @@ test('the built site includes the supplied branding and both email actions', asy
   }
 });
 
-test('the header and hero both offer to book a call by email', async () => {
+test('the header and hero open an inquiry and retain the email fallback', async () => {
   const html = await readFile(new URL('index.html', dist), 'utf8');
   const header = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1];
   const hero = html.match(/<section class="hero wrap"[^>]*>(.*?)<\/section>/s)?.[1];
 
   for (const region of [header, hero]) {
-    const href = region?.match(/<a class="button button-book" href="([^"]+)">Book a Call<\/a>/)?.[1];
+    const href = region?.match(/<a class="button button-book" href="([^"]+)" data-inquiry-trigger>Book a Call<\/a>/)?.[1];
     assert.ok(href, 'Missing the Book a Call button');
     const booking = new URL(href.replaceAll('&amp;', '&'));
     assert.equal(booking.protocol, 'mailto:');
@@ -47,4 +47,29 @@ test('the header and hero both offer to book a call by email', async () => {
     assert.equal(booking.searchParams.get('subject'), 'Book a call');
     assert.match(booking.searchParams.get('body'), /book a call to discuss my idea/i);
   }
+});
+
+test('the services preselect topics offered by the project inquiry form', async () => {
+  const html = await readFile(new URL('index.html', dist), 'utf8');
+  const services = html.match(/<section id="services"[^>]*>(.*?)<\/section>/s)?.[1];
+  const dialog = html.match(/<dialog id="project-inquiry"[^>]*>(.*?)<\/dialog>/s)?.[1];
+  assert.ok(services);
+  assert.ok(dialog);
+
+  const links = [...services.matchAll(/data-inquiry-trigger="([^"]+)">([^<]+)<\/a>/g)];
+  assert.deepEqual(links.map(([, topic, label]) => [topic, label]), [
+    ['Build a website', 'Plan a build'],
+    ['Launch an MVP', 'Start an MVP'],
+    ['Maintenance &amp; support', 'Discuss maintenance'],
+    ['Technical review', 'Request a review'],
+  ]);
+  for (const [, topic] of links) {
+    assert.ok(dialog.includes(`<option value="${topic}"`));
+  }
+  assert.match(dialog, /action="https:\/\/formsubmit\.co\/ajax\/foundermonk@gmail\.com" method="post"/);
+  assert.match(dialog, /<input name="email" type="email"[^>]* required\b/);
+  assert.match(dialog, /<input name="phone" type="tel"/);
+  assert.match(dialog, /<input name="name" type="text"/);
+  assert.match(dialog, /<textarea name="details"/);
+  assert.match(dialog, /<input name="_honey"/);
 });

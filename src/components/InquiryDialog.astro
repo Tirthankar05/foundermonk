@@ -1,0 +1,200 @@
+---
+interface Props {
+  email: string;
+  callHref: string;
+  topics: string[];
+}
+
+const { email, callHref, topics } = Astro.props;
+---
+
+<dialog id="project-inquiry" class="inquiry-dialog" aria-labelledby="inquiry-title" aria-describedby="inquiry-intro">
+  <div class="inquiry-panel">
+    <button class="inquiry-close" type="button" aria-label="Close project inquiry">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+    </button>
+    <div>
+      <p class="eyebrow">Project inquiries</p>
+      <h2 id="inquiry-title">What are you <em>working on?</em></h2>
+      <p id="inquiry-intro">Share the idea, the product you already have, or the problem you’d like to solve.</p>
+    </div>
+    <form class="inquiry-form" action={`https://formsubmit.co/ajax/${email}`} method="post">
+      <input type="hidden" name="_subject" value="New Founder Monk inquiry" />
+      <input type="hidden" name="_template" value="table" />
+      <input type="hidden" name="_captcha" value="false" />
+      <div hidden><label>Leave this blank <input name="_honey" type="text" autocomplete="off" /></label></div>
+
+      <div class="inquiry-contact">
+        <label>Name
+          <input name="name" type="text" autocomplete="name" maxlength="120" autofocus />
+        </label>
+        <label>Phone
+          <input name="phone" type="tel" autocomplete="tel" maxlength="50" />
+        </label>
+      </div>
+      <label>Email (required)
+        <input name="email" type="email" autocomplete="email" maxlength="254" required />
+      </label>
+      <label>How can we help?
+        <select name="topic">
+          <option value="">Choose a topic</option>
+          {topics.map((topic) => <option value={topic}>{topic}</option>)}
+        </select>
+      </label>
+      <label>Project details
+        <textarea name="details" rows="4" maxlength="2000"></textarea>
+      </label>
+      <p class="inquiry-note">Your details will be sent to Founder Monk through FormSubmit so we can reply.</p>
+      <button class="button inquiry-send" type="submit">Send project inquiry</button>
+      <p class="inquiry-status" role="status"></p>
+      <a class="text-link inquiry-fallback" href={callHref} hidden>Email your inquiry instead</a>
+    </form>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#project-inquiry')!;
+  const form = dialog.querySelector<HTMLFormElement>('.inquiry-form')!;
+  const topic = form.querySelector<HTMLSelectElement>('select[name="topic"]')!;
+  const send = form.querySelector<HTMLButtonElement>('.inquiry-send')!;
+  const status = form.querySelector<HTMLElement>('.inquiry-status')!;
+  const fallback = form.querySelector<HTMLAnchorElement>('.inquiry-fallback')!;
+  const fallbackHref = fallback.href;
+  let opener: HTMLAnchorElement | undefined;
+  let pressedBackdrop = false;
+
+  if (typeof dialog.showModal === 'function') {
+    for (const trigger of document.querySelectorAll<HTMLAnchorElement>('[data-inquiry-trigger]')) {
+      trigger.setAttribute('aria-haspopup', 'dialog');
+      trigger.addEventListener('click', (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        opener = trigger;
+        topic.value = trigger.dataset.inquiryTrigger ?? '';
+        dialog.showModal();
+      });
+    }
+  }
+
+  dialog.querySelector('.inquiry-close')?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('pointerdown', (event) => { pressedBackdrop = event.target === dialog; });
+  dialog.addEventListener('click', (event) => {
+    if (pressedBackdrop && event.target === dialog) dialog.close();
+    pressedBackdrop = false;
+  });
+  dialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (send.disabled) return;
+
+    const data = Object.fromEntries(new FormData(form));
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    send.disabled = true;
+    fallback.hidden = true;
+    status.textContent = 'Sending your inquiry…';
+
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(data),
+        signal: controller.signal,
+      });
+      const result = await response.json();
+      if (!response.ok || ![true, 'true'].includes(result.success) || /activat/i.test(result.message ?? '')) {
+        throw new Error('Inquiry not accepted');
+      }
+      status.textContent = 'Thanks! Your inquiry was sent. We’ll reply by email.';
+      form.reset();
+    } catch {
+      const body = [
+        `Name: ${data.name}`,
+        `Phone: ${data.phone}`,
+        `Email: ${data.email}`,
+        `Topic: ${data.topic}`,
+        '',
+        String(data.details),
+      ].join('\r\n');
+      const email = new URL(fallbackHref);
+      email.search = new URLSearchParams({ subject: String(data._subject), body }).toString().replaceAll('+', '%20');
+      fallback.href = email.href;
+      status.textContent = 'We couldn’t confirm that your inquiry was sent. Try again or send it by email.';
+      fallback.hidden = false;
+    } finally {
+      window.clearTimeout(timeout);
+      send.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  :global(html:has(.inquiry-dialog[open])) { overflow: hidden; }
+  .inquiry-dialog {
+    width: min(58rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    border-radius: .5rem;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 1rem 3rem #061c1266;
+  }
+  .inquiry-dialog::backdrop { background: #071f17a6; }
+  .inquiry-panel {
+    position: relative;
+    display: grid;
+    grid-template-columns: .9fr 1.1fr;
+    gap: clamp(1.5rem, 4vw, 3rem);
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+    padding-top: max(3.5rem, 4vw);
+  }
+  .inquiry-panel h2 { max-width: 12ch; }
+  .inquiry-panel h2 em { color: var(--green); }
+  #inquiry-intro { margin-top: 1rem; color: var(--body); }
+  .inquiry-close {
+    position: absolute;
+    top: .5rem;
+    right: .5rem;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .inquiry-close:hover { background: #e9e5d8; }
+  .inquiry-close svg { width: 1.35rem; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+  .inquiry-form { display: grid; gap: .85rem; min-width: 0; }
+  .inquiry-contact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .inquiry-form label { display: grid; gap: .25rem; font-size: .875rem; font-weight: 700; }
+  .inquiry-form :is(input, select, textarea) {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .65rem;
+    border: 1px solid #8e9b8e;
+    border-radius: .2rem;
+    background: var(--white);
+    color: var(--ink);
+    font: 1rem/1.4 system-ui, sans-serif;
+  }
+  .inquiry-form textarea { resize: vertical; }
+  .inquiry-dialog :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .inquiry-note { color: var(--body); font-size: .8125rem; }
+  .inquiry-send { justify-self: start; background: var(--orange); color: #201b16; cursor: pointer; }
+  .inquiry-send:hover { background: #ff873f; }
+  .inquiry-send:disabled { opacity: .65; cursor: wait; }
+  .inquiry-status { font-size: .875rem; font-weight: 650; }
+  .inquiry-status:empty { margin-top: -.85rem; }
+  .inquiry-fallback { justify-self: start; }
+  @media (max-width: 42rem) {
+    .inquiry-panel { grid-template-columns: minmax(0, 1fr); }
+    .inquiry-panel h2 { max-width: none; font-size: clamp(2.15rem, 8vw, 3rem); }
+  }
+</style>

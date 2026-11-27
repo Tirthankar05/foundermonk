@@ -148,14 +148,25 @@ nav .button-book { min-height: 2.75rem; padding: .5rem 1.1rem; }
 .services { border-top: 1px solid var(--line); background: #f1efe5; }
 .service-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 2rem; }
 .service-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   padding: clamp(1.25rem, 3.5vw, 2.3rem);
   border: 1px solid var(--line);
   background: var(--white);
 }
-.service-top { display: flex; align-items: start; justify-content: space-between; gap: .75rem; margin-bottom: 1.75rem; }
-.service-top svg { width: 2rem; height: 2rem; stroke: var(--green); stroke-width: 1.35; stroke-linecap: round; }
-.service-top span { color: var(--rust); font-size: .68rem; font-weight: 750; letter-spacing: .12em; }
-.service-card p { max-width: 44ch; margin-top: .65rem; color: var(--body); }
+.service-card svg {
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 1rem;
+  stroke: var(--rust);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.service-card h3 { font: 750 clamp(1.3rem, 2.4vw, 1.75rem)/1.2 system-ui, sans-serif; }
+.service-card p { max-width: 44ch; margin: .65rem 0 1rem; color: var(--body); }
+.service-card .text-link { margin-top: auto; }
 
 .community { background: var(--green-dark); color: var(--white); }
 .community-inner { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 1.5rem; }
