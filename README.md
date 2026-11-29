@@ -18,7 +18,7 @@ The deployable files are in `dist/`. The starter journal articles and proposed m
 
 Project inquiries are sent through FormSubmit to `foundermonk@gmail.com`. Before relying on live delivery, make a test inquiry with non-sensitive details, confirm FormSubmit’s activation email from the recipient inbox if prompted, and verify that a subsequent test arrives. If JavaScript is unavailable or the form cannot confirm submission, visitors can send the inquiry through their own email client instead.
 
-The Join the Community form also uses FormSubmit. Member accounts, journal submissions, meetup proposals, and ideas use Firebase. Submissions and their optional photos begin private and pending; only approved submissions appear on the public journal, map, or idea board. Up to three photos are resized to JPEG in the browser and saved in Firestore with the submission, so no Cloud Storage bucket is required. Starter articles live in `src/content/journal/`; proposed meetup hubs live in `src/data/meetups.ts`.
+The Join the Community form also uses FormSubmit. Member accounts, journal submissions, meetup proposals, ideas, and founder products use Firebase. Submissions and their images begin private and pending; only approved submissions appear on the journal, map, idea board, or product directory. Up to three photos or screenshots are resized to JPEG in the browser and saved in Firestore; product listings also require a square logo and at least one HTTPS link. No Cloud Storage bucket is required. Starter articles live in `src/content/journal/`; proposed meetup hubs live in `src/data/meetups.ts`.
 
 ## Local Firebase development
 

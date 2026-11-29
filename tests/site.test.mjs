@@ -183,3 +183,27 @@ test('the composer advertises signup, writing, photos, and approval before publi
   assert.match(submit, />Publish for review<\/button>/);
   assert.match(account, /id="submission-confirmation"[^>]*role="status"/);
 });
+
+test('community products follow Our products and use the same composer, account, and moderation pages', async () => {
+  const [home, directory, submit, account, admin] = await Promise.all(
+    ['index.html', 'products/index.html', 'submit/index.html', 'account/index.html', 'admin/index.html']
+      .map((file) => readFile(new URL(file, dist), 'utf8')),
+  );
+  assert.match(home, /<\/section>\s*<section id="other-products"[^>]*>.*?Other products\./s);
+  assert.match(home, /id="products".*?Our products\..*?id="other-products".*?id="community"/s);
+  assert.match(home, /href="\/products\/">Browse all founder products/);
+  for (const page of [home, directory]) {
+    assert.match(page, /href="\/submit\/\?type=products">Showcase your product/);
+    assert.match(page, /data-product-cards/);
+  }
+  assert.match(directory, /Browse community products/);
+  const fields = submit.match(/<fieldset[^>]*data-fields="products"[^>]*>(.*?)<\/fieldset>/s)?.[1];
+  assert.ok(fields);
+  assert.match(fields, /Maker name/);
+  assert.match(fields, /Website.*iOS app.*Android app.*Web app.*Other/s);
+  for (const link of ['websiteUrl', 'appStoreUrl', 'playStoreUrl']) assert.match(fields, new RegExp(`name="${link}" type="url"`));
+  assert.match(fields, /id="contribution-logo" type="file"/);
+  assert.match(submit, /<option value="products">Product<\/option>/);
+  assert.match(account, /href="\/submit\/\?type=products">Showcase a product/);
+  assert.match(admin, /data-kind="products"/);
+});

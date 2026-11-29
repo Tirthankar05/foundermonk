@@ -1,12 +1,13 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { regions } from '../data/meetups';
+import { productCategories, productLinkFields } from '../lib/products';
 ---
-<SiteLayout title="Contribute — Founder Monk" description="Submit a journal post, meetup proposal, or founder idea for review." current="submit">
+<SiteLayout title="Contribute — Founder Monk" description="Submit a product, journal post, meetup proposal, or founder idea for review." current="submit">
   <header class="wrap editorial-hero member-hero">
     <p class="eyebrow">Founder contributions</p>
     <h1>Share what <em>you’re building.</em></h1>
-    <p class="lede">Send a journal draft, propose a meetup, or share an idea. A Founder Monk admin reviews every submission before it goes public.</p>
+    <p class="lede">Showcase a product, send a journal draft, propose a meetup, or share an idea. A Founder Monk admin reviews every submission before it goes public.</p>
   </header>
   <div class="wrap editorial-body">
     <p class="member-note" id="submit-status" role="status">Contributions become available when Firebase is connected.</p>
@@ -16,13 +17,33 @@ import { regions } from '../data/meetups';
       <h2 id="submission-type">New contribution.</h2>
       <form class="member-form contribution-form" id="contribution-form">
         <label>What would you like to share?
-          <select id="submit-type"><option value="ideas">Idea</option><option value="posts">Journal post</option><option value="meetups">Meetup</option></select>
+          <select id="submit-type"><option value="ideas">Idea</option><option value="posts">Journal post</option><option value="meetups">Meetup</option><option value="products">Product</option></select>
         </label>
         <label id="submit-byline" hidden>Display name
           <input id="submit-name" autocomplete="name" maxlength="100" required disabled aria-describedby="byline-help" />
           <span class="member-help" id="byline-help">This name will be shown alongside your contribution if it’s approved.</span>
         </label>
-        <label>Title <input name="title" maxlength="140" required /></label>
+        <label><span id="title-label">Title</span> <input name="title" maxlength="140" required /></label>
+        <fieldset class="contribution-fields" data-fields="products" disabled hidden>
+          <legend class="visually-hidden">Product details</legend>
+          <label>One-line tagline <input name="tagline" maxlength="120" required /></label>
+          <div class="member-row">
+            <label>Maker name <input name="makerName" maxlength="100" required /></label>
+            <label>Category
+              <select name="category" required><option value="">Choose a category</option>{productCategories.map((category) => <option>{category}</option>)}</select>
+            </label>
+          </div>
+          <p class="member-help" id="product-link-help">Add at least one public link. Use HTTPS for every link.</p>
+          {productLinkFields.map(({ key, label }) => (
+            <label>{label} URL <input name={key} type="url" maxlength="2048" placeholder="https://" aria-describedby="product-link-help" /></label>
+          ))}
+          <label>Product logo
+            <input id="contribution-logo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="logo-help" />
+          </label>
+          <p class="member-help" id="logo-help">Required. JPEG, PNG, or WebP. We crop the center to a square.</p>
+          <div id="contribution-logo-preview"></div>
+          <p class="member-help" id="logo-status" role="status"></p>
+        </fieldset>
         <label><span id="writing-label">What would you like to say?</span>
           <textarea class="contribution-writing" id="contribution-writing" rows="12" maxlength="4000" placeholder="Start writing here…" required></textarea>
         </label>
@@ -58,7 +79,7 @@ import { regions } from '../data/meetups';
           </label>
         </fieldset>
         <div class="contribution-attachments">
-          <label>Add photos (optional)
+          <label><span id="photo-label">Add photos (optional)</span>
             <input id="contribution-files" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-help" />
           </label>
           <p class="member-help" id="photo-help">Up to 3 photos. Choose JPEG, PNG, or WebP.</p>
@@ -75,10 +96,11 @@ import { regions } from '../data/meetups';
 
 <script>
   import { onAuthStateChanged } from 'firebase/auth';
-  import { collection, doc, getDoc, runTransaction, serverTimestamp, Timestamp, writeBatch, type Bytes } from 'firebase/firestore/lite';
+  import { collection, deleteField, doc, getDoc, runTransaction, serverTimestamp, Timestamp, writeBatch, type Bytes } from 'firebase/firestore/lite';
   import { firebaseClient } from '../lib/firebase';
   import { element, kindFrom } from '../lib/contributions';
-  import { maxPhotos, photoElement, photosRef, preparePhoto, readPhotos } from '../lib/contribution-photos';
+  import { maxPhotos, photoElement, photosRef, preparePhoto, readMedia } from '../lib/contribution-photos';
+  import { httpsLink, productLinkFields } from '../lib/products';
 
   const client = firebaseClient();
   if (client) init(client);
@@ -94,19 +116,27 @@ import { regions } from '../data/meetups';
     const signup = document.querySelector<HTMLAnchorElement>('#submit-signup')!;
     const status = document.getElementById('submit-status')!;
     const title = document.getElementById('submission-type')!;
+    const titleLabel = document.getElementById('title-label')!;
     const type = document.querySelector<HTMLSelectElement>('#submit-type')!;
     const byline = document.getElementById('submit-byline')!;
     const name = document.querySelector<HTMLInputElement>('#submit-name')!;
     const writing = document.querySelector<HTMLTextAreaElement>('#contribution-writing')!;
     const writingLabel = document.getElementById('writing-label')!;
     const files = document.querySelector<HTMLInputElement>('#contribution-files')!;
+    const logoFile = document.querySelector<HTMLInputElement>('#contribution-logo')!;
+    const logoPreview = document.getElementById('contribution-logo-preview')!;
+    const logoStatus = document.getElementById('logo-status')!;
     const previews = document.getElementById('contribution-previews')!;
+    const photoLabel = document.getElementById('photo-label')!;
+    const photoHelp = document.getElementById('photo-help')!;
     const photoStatus = document.getElementById('photo-status')!;
     const publishStatus = document.getElementById('publish-status')!;
-    const labels = { posts: 'journal post', meetups: 'meetup', ideas: 'idea' };
-    const prompts = { posts: 'Write your journal post', meetups: 'Describe the meetup', ideas: 'Tell us about your idea' };
+    const labels = { posts: 'journal post', meetups: 'meetup', ideas: 'idea', products: 'product' };
+    const prompts = { posts: 'Write your journal post', meetups: 'Describe the meetup', ideas: 'Tell us about your idea', products: 'Describe your product' };
     let photos: Bytes[] = [];
-    let hadPhotos = false;
+    let logo: Bytes | undefined;
+    let hadMedia = false;
+    let needsByline = false;
     let preparing = false;
     let saving = false;
 
@@ -121,7 +151,14 @@ import { regions } from '../data/meetups';
         fieldset.hidden = fieldset.disabled = fieldset.dataset.fields !== kind;
       }
       title.textContent = edit ? `Edit your ${labels[kind]}.` : `New ${labels[kind]}.`;
+      const product = kind === 'products';
+      form.classList.toggle('product-composer', product);
+      byline.hidden = name.disabled = !needsByline || product;
+      titleLabel.textContent = product ? 'Product name' : 'Title';
       writingLabel.textContent = prompts[kind];
+      writing.placeholder = product ? 'What does it do, and who is it for?' : 'Start writing here…';
+      photoLabel.textContent = product ? 'Add screenshots (optional)' : 'Add photos (optional)';
+      photoHelp.textContent = `Up to 3 ${product ? 'screenshots' : 'photos'}. Choose JPEG, PNG, or WebP.`;
       writing.maxLength = kind === 'posts' ? 20000 : 4000;
       writing.setCustomValidity(writing.value.length > writing.maxLength ? `Shorten your writing to ${writing.maxLength} characters or less.` : '');
     }
@@ -129,6 +166,8 @@ import { regions } from '../data/meetups';
     type.addEventListener('change', () => {
       kind = kindFrom(type.value) ?? 'posts';
       setType();
+      drawPhotos();
+      publishStatus.textContent = '';
       history.replaceState(null, '', `/submit/?type=${kind}`);
     });
     writing.addEventListener('input', () => writing.setCustomValidity(
@@ -136,32 +175,63 @@ import { regions } from '../data/meetups';
     ));
 
     function drawPhotos() {
+      const label = kind === 'products' ? 'screenshot' : 'photo';
       previews.replaceChildren();
       for (const [index, photo] of photos.entries()) {
         const item = element('div');
         const remove = element('button', 'Remove', 'member-link') as HTMLButtonElement;
         remove.type = 'button';
-        remove.setAttribute('aria-label', `Remove photo ${index + 1}`);
+        remove.setAttribute('aria-label', `Remove ${label} ${index + 1}`);
         remove.addEventListener('click', () => {
           photos.splice(index, 1);
           drawPhotos();
           files.focus();
         });
-        item.append(photoElement(photo, `Selected photo ${index + 1}`), remove);
+        item.append(photoElement(photo, `Selected ${label} ${index + 1}`), remove);
         previews.append(item);
       }
-      photoStatus.textContent = photos.length ? `${photos.length} of ${maxPhotos} photos attached.` : '';
+      photoStatus.textContent = photos.length ? `${photos.length} of ${maxPhotos} ${label}s attached.` : '';
     }
+
+    function setPreparing(value: boolean) {
+      preparing = files.disabled = logoFile.disabled = submit.disabled = value;
+    }
+
+    function drawLogo() {
+      logoPreview.replaceChildren(...(logo ? [photoElement(logo, 'Selected product logo')] : []));
+      logoStatus.textContent = logo ? 'Logo attached. Choose another file to replace it.' : '';
+    }
+
+    logoFile.addEventListener('change', async () => {
+      const file = logoFile.files?.[0];
+      logoFile.value = '';
+      if (!file) return;
+      const user = auth.currentUser;
+      setPreparing(true);
+      logoStatus.textContent = 'Preparing logo…';
+      try {
+        const prepared = await preparePhoto(file, true);
+        if (auth.currentUser === user) {
+          logo = prepared;
+          drawLogo();
+        }
+      } catch {
+        logoStatus.textContent = 'Couldn’t prepare this logo. Try a JPEG, PNG, or WebP.';
+      } finally {
+        setPreparing(false);
+      }
+    });
+
     files.addEventListener('change', async () => {
       const selected = Array.from(files.files ?? []);
       files.value = '';
       if (!selected.length) return;
       if (photos.length + selected.length > maxPhotos) {
-        photoStatus.textContent = 'Choose up to 3 photos total. Remove a photo to add another.';
+        photoStatus.textContent = 'Choose up to 3 images total. Remove one to add another.';
         return;
       }
       const user = auth.currentUser;
-      preparing = files.disabled = submit.disabled = true;
+      setPreparing(true);
       photoStatus.textContent = 'Preparing photos…';
       try {
         const prepared = [];
@@ -173,19 +243,21 @@ import { regions } from '../data/meetups';
       } catch {
         photoStatus.textContent = 'Couldn’t prepare the selected photos. Try smaller JPEG, PNG, or WebP files.';
       } finally {
-        preparing = files.disabled = submit.disabled = false;
+        setPreparing(false);
       }
     });
 
     onAuthStateChanged(auth, async (user) => {
       panel.hidden = true;
       login.hidden = signup.hidden = !!user;
-      byline.hidden = name.disabled = true;
+      needsByline = false;
       form.reset();
       setType();
       photos = [];
-      hadPhotos = false;
+      logo = undefined;
+      hadMedia = false;
       drawPhotos();
+      drawLogo();
       if (!user) { report('Sign in or create an account to submit something for review.'); return; }
       try {
         if (edit) {
@@ -197,11 +269,13 @@ import { regions } from '../data/meetups';
             report('Only your own pending submissions can be edited.');
             return;
           }
-          const existingPhotos = await readPhotos(snapshot.ref, data.imageCount);
+          const existing = await readMedia(snapshot.ref, data.imageCount, kind === 'products');
           if (auth.currentUser?.uid !== user.uid) return;
-          photos = existingPhotos;
-          hadPhotos = !!photos.length;
+          photos = existing.images;
+          logo = existing.logo;
+          hadMedia = !!(logo || photos.length);
           drawPhotos();
+          drawLogo();
           writing.value = data[kind === 'posts' ? 'body' : 'description'];
           for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]:not(:disabled)')) {
             if (field.name === 'date') {
@@ -214,8 +288,9 @@ import { regions } from '../data/meetups';
         } else {
           const profile = await getDoc(doc(db, 'profiles', user.uid));
           if (auth.currentUser?.uid !== user.uid) return;
-          byline.hidden = name.disabled = !!profile.data()?.displayName;
-          if (!name.disabled) name.value = user.displayName ?? '';
+          needsByline = !profile.data()?.displayName;
+          name.value = user.displayName ?? '';
+          setType();
         }
         report('');
         panel.hidden = false;
@@ -233,7 +308,22 @@ import { regions } from '../data/meetups';
       );
       data[kind === 'posts' ? 'body' : 'description'] = writing.value.trim();
       if (kind === 'posts' && !data.excerpt) data.excerpt = writing.value.trim().replace(/\s+/g, ' ').slice(0, 300);
-      const displayName = name.value.trim();
+      const product = kind === 'products';
+      if (product) {
+        let hasLink = false;
+        for (const { key, label } of productLinkFields) {
+          if (!data[key]) {
+            delete data[key];
+            continue;
+          }
+          const href = httpsLink(data[key]);
+          if (!href) { publishStatus.textContent = `Enter a valid HTTPS URL for ${label}.`; return; }
+          data[key] = href;
+          hasLink = true;
+        }
+        if (!hasLink || !logo) { publishStatus.textContent = 'Add at least one HTTPS link and a product logo before publishing.'; return; }
+      }
+      const displayName = product ? String(data.makerName) : name.value.trim();
       if ((!name.disabled && !displayName) || Object.values(data).some((value) => value === '')) {
         publishStatus.textContent = 'Complete all required fields before publishing.';
         return;
@@ -251,11 +341,14 @@ import { regions } from '../data/meetups';
       try {
         const ref = edit ? doc(db, kind, edit) : doc(collection(db, kind));
         const media = photosRef(ref);
+        const mediaData = product && logo ? { images: photos, logo } : photos.length ? { images: photos } : undefined;
         const patch = { ...data, imageCount: photos.length, updatedAt: serverTimestamp() };
         if (edit) {
-          const batch = writeBatch(db).update(ref, patch);
-          if (photos.length) batch.set(media, { images: photos });
-          else if (hadPhotos) batch.delete(media);
+          const removedLinks = product ? Object.fromEntries(productLinkFields.filter(({ key }) => !(key in data))
+            .map(({ key }) => [key, deleteField()])) : {};
+          const batch = writeBatch(db).update(ref, { ...patch, ...removedLinks });
+          if (mediaData) batch.set(media, mediaData);
+          else if (hadMedia) batch.delete(media);
           await batch.commit();
         } else {
           const profileRef = doc(db, 'profiles', uid);
@@ -264,7 +357,7 @@ import { regions } from '../data/meetups';
             const authorName = profile?.displayName ?? displayName;
             if (!profile) transaction.set(profileRef, { displayName, city: '', country: '', building: '', updatedAt: serverTimestamp() });
             transaction.set(ref, { ...patch, authorUid: uid, authorName, status: 'pending', createdAt: serverTimestamp() });
-            if (photos.length) transaction.set(media, { images: photos });
+            if (mediaData) transaction.set(media, mediaData);
           });
         }
         location.replace(`/account/?submitted=${kind}#submissions-title`);

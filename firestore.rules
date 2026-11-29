@@ -40,13 +40,30 @@ service cloud.firestore {
         && d.stage in ['Exploring', 'Prototyping', 'Launched'] && text(d.description, 1, 4000);
     }
 
-    function isContent(collection) { return collection in ['posts', 'meetups', 'ideas']; }
+    function httpsLink(value) {
+      return text(value, 9, 2048)
+        && value.matches('https://([a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_-]+)*\\.?|\\[[0-9a-fA-F:.]+\\])(:[0-9]{1,5})?([/?#][^\\s\\\\]*)?');
+    }
+
+    function validProduct(d) {
+      let links = ['websiteUrl', 'appStoreUrl', 'playStoreUrl'];
+      return d.keys().hasOnly(privateContentKeys().concat(['title', 'tagline', 'description', 'makerName', 'category']).concat(links))
+        && d.category in ['Website', 'iOS app', 'Android app', 'Web app', 'Other']
+        && text(d.tagline, 1, 120) && text(d.description, 1, 4000) && text(d.makerName, 1, 100)
+        && d.keys().hasAny(links)
+        && (!('websiteUrl' in d) || httpsLink(d.websiteUrl))
+        && (!('appStoreUrl' in d) || httpsLink(d.appStoreUrl))
+        && (!('playStoreUrl' in d) || httpsLink(d.playStoreUrl));
+    }
+
+    function isContent(collection) { return collection in ['posts', 'meetups', 'ideas', 'products']; }
 
     function valid(collection, d) {
       return text(d.title, 1, 140) && text(d.authorName, 1, 100) && (
         (collection == 'posts' && validPost(d))
         || (collection == 'meetups' && validMeetup(d))
         || (collection == 'ideas' && validIdea(d))
+        || (collection == 'products' && validProduct(d))
       );
     }
 
@@ -85,7 +102,7 @@ service cloud.firestore {
       let count = d.get('imageCount', 0);
       let path = photoPath(collection, id);
       return count is int && count >= 0 && count <= 3
-        && (count == 0 ? !existsAfter(path) : getAfter(path).data.images.size() == count);
+        && (count == 0 && collection != 'products' ? !existsAfter(path) : getAfter(path).data.images.size() == count);
     }
 
     function validPhoto(photo) {
@@ -93,10 +110,11 @@ service cloud.firestore {
         && photo.toBase64().matches('_9j_.*');
     }
 
-    function validPhotos(d, count) {
-      return d.keys().hasOnly(['images']) && d.images is list
-        && count >= 1 && count <= 3 && d.images.size() == count
-        && validPhoto(d.images[0])
+    function validPhotos(collection, d, count) {
+      let product = collection == 'products';
+      return (product ? (d.keys().hasOnly(['images', 'logo']) && validPhoto(d.logo)) : d.keys().hasOnly(['images']))
+        && d.images is list && count >= (product ? 0 : 1) && count <= 3 && d.images.size() == count
+        && (count < 1 || validPhoto(d.images[0]))
         && (count < 2 || validPhoto(d.images[1]))
         && (count < 3 || validPhoto(d.images[2]));
     }
@@ -138,10 +156,10 @@ service cloud.firestore {
           && (admin() || before().status == 'approved' || own(before().authorUid));
         allow create, update: if isContent(collection)
           && own(after().authorUid) && after().status == 'pending' && after().updatedAt == request.time
-          && validPhotos(request.resource.data, after().imageCount);
+          && validPhotos(collection, request.resource.data, after().imageCount);
         allow delete: if isContent(collection) && own(before().authorUid) && before().status == 'pending'
           && (!existsAfter(contentPath(collection, id))
-            || (after().updatedAt == request.time && after().get('imageCount', 0) == 0));
+            || (collection != 'products' && after().updatedAt == request.time && after().get('imageCount', 0) == 0));
       }
     }
   }

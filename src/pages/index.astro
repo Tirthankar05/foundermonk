@@ -4,6 +4,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 import CommunityForms from '../components/CommunityForms.astro';
 import JournalCard from '../components/JournalCard.astro';
 import ProductShowcase from '../components/ProductShowcase.astro';
+import CommunityProducts from '../components/CommunityProducts.astro';
 import { email, callHref, topics } from '../data/site';
 
 const journal = (await getCollection('journal')).sort((a, b) => a.data.order - b.data.order);
@@ -95,6 +96,7 @@ const services = [
       </section>
 
       <ProductShowcase />
+      <CommunityProducts />
 
       <section id="community" class="section community" aria-labelledby="community-title">
         <div class="wrap community-inner">

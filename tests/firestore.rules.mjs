@@ -161,3 +161,49 @@ test('pending photos can be removed or withdrawn atomically and rejected photos 
   await assertSucceeds(getDoc(media(rejected)));
   await assertFails(deleteDoc(media(rejected)));
 });
+
+test('founder products require an HTTPS link, a logo, and pending review before public access', async () => {
+  const author = await authorDb();
+  const other = env.authenticatedContext('other').firestore();
+  const publicDb = env.unauthenticatedContext().firestore();
+  const admin = env.authenticatedContext('lead', { email: 'foundermonk@gmail.com', email_verified: true }).firestore();
+  const fields = { ...contribution(), category: 'Web app', tagline: 'Plan your week.', description: 'A small planning app.', makerName: 'Sample Founder' };
+  const valid = { ...fields, websiteUrl: 'https://example.org/planning?ref=launch#about' };
+  const parent = doc(author, 'products', 'planner');
+  const submit = (data, payload, imageCount = payload.images.length) => writeBatch(author)
+    .set(parent, { ...data, imageCount })
+    .set(media(parent), payload)
+    .commit();
+  const logo = withPhoto(250000);
+  const images = [withPhoto(250000), withPhoto(250000), withPhoto(250000)];
+  const logoOnly = { logo, images: [] };
+  await assertFails(setDoc(parent, { ...valid, imageCount: 0 }));
+  await assertFails(submit(valid, { images: [] }));
+  await assertFails(submit(valid, { logo: withPhoto(250001), images: [] }));
+  await assertFails(submit(fields, logoOnly));
+  for (const websiteUrl of ['http://example.org/', 'javascript:alert(1)', 'https://', 'https://:443', 'https://example.org@untrusted.org/']) {
+    await assertFails(submit({ ...fields, websiteUrl }, logoOnly));
+  }
+  await assertFails(submit({ ...valid, appStoreUrl: 'http://example.org/' }, logoOnly));
+  await assertFails(submit({ ...valid, category: 'Unknown' }, logoOnly));
+  await assertFails(submit({ ...valid, status: 'approved' }, logoOnly));
+  await assertFails(submit(valid, { logo, images: [withPhoto(), withPhoto(), withPhoto(), withPhoto()] }));
+  await assertSucceeds(submit(valid, { logo, images }));
+  await assertFails(getDoc(doc(publicDb, 'products', parent.id)));
+  await assertFails(getDoc(media(doc(publicDb, 'products', parent.id))));
+  await assertFails(getDoc(media(doc(other, 'products', parent.id))));
+  await assertSucceeds(getDoc(media(doc(admin, 'products', parent.id))));
+  await assertFails(updateDoc(parent, decision('approved')));
+  await assertFails(deleteDoc(media(parent)));
+  await assertSucceeds(updateDoc(doc(admin, 'products', parent.id), decision('approved')));
+  await assertSucceeds(getDocs(query(collection(publicDb, 'products'), where('status', '==', 'approved'))));
+  await assertSucceeds(getDoc(media(doc(publicDb, 'products', parent.id))));
+  await assertFails(setDoc(media(parent), logoOnly));
+
+  const draft = doc(author, 'products', 'draft');
+  await assertSucceeds(writeBatch(author).set(draft, {
+    ...fields, appStoreUrl: 'https://apps.apple.com/us/app/test/id123456', imageCount: 0,
+  }).set(media(draft), logoOnly).commit());
+  await assertFails(deleteDoc(draft));
+  await assertSucceeds(writeBatch(author).delete(draft).delete(media(draft)).commit());
+});

@@ -8,20 +8,24 @@ export function photosRef(parent: DocumentReference) {
   return doc(parent, 'media', 'photos');
 }
 
-export async function preparePhoto(file: File) {
+export async function preparePhoto(file: File, square = false) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Unsupported image');
   const bitmap = await createImageBitmap(file);
   try {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', { alpha: false });
     if (!context) throw new Error('Image processing unavailable');
-    let scale = Math.min(1, maxPhotoSide / Math.max(bitmap.width, bitmap.height));
+    const crop = Math.min(bitmap.width, bitmap.height);
+    const width = square ? crop : bitmap.width;
+    const height = square ? crop : bitmap.height;
+    let scale = Math.min(1, (square ? 512 : maxPhotoSide) / Math.max(width, height));
     for (let attempt = 0; attempt < 5; attempt++) {
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       context.fillStyle = '#fff';
       context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, (bitmap.width - width) / 2, (bitmap.height - height) / 2,
+        width, height, 0, 0, canvas.width, canvas.height);
       const jpg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', .82));
       if (jpg?.type === 'image/jpeg' && jpg.size <= maxPhotoBytes) {
         return Bytes.fromUint8Array(new Uint8Array(await jpg.arrayBuffer()));
@@ -41,19 +45,25 @@ export function photoElement(photo: Bytes, alt: string) {
   return image;
 }
 
-export async function readPhotos(parent: DocumentReference, count: number) {
-  if (!count) return [];
-  const images: unknown = (await getDoc(photosRef(parent))).data()?.images;
-  if (!Array.isArray(images) || images.length !== count || count > maxPhotos || !images.every((image) =>
-    image instanceof Bytes && image.toBase64().startsWith('/9j/'))) {
+function isJpeg(image: unknown): image is Bytes {
+  return image instanceof Bytes && image.toBase64().startsWith('/9j/');
+}
+
+export async function readMedia(parent: DocumentReference, count = 0, withLogo = false) {
+  if (!count && !withLogo) return { images: [] as Bytes[] };
+  const data = (await getDoc(photosRef(parent))).data();
+  const images: unknown = data?.images;
+  const logo: unknown = data?.logo;
+  if (!Array.isArray(images) || images.length !== count || count > maxPhotos || !images.every(isJpeg)
+    || (withLogo && !isJpeg(logo))) {
     throw new Error('Invalid submission photos');
   }
-  return images as Bytes[];
+  return { images, logo: isJpeg(logo) ? logo : undefined };
 }
 
 export async function showPhotos(container: HTMLElement, parent: DocumentReference, count: number, title: string, coverOnly = false) {
   try {
-    const photos = await readPhotos(parent, count);
+    const { images: photos } = await readMedia(parent, count);
     if (!photos.length) return;
     const gallery = document.createElement('div');
     gallery.className = 'contribution-photos';

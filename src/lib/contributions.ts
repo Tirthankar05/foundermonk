@@ -2,9 +2,9 @@ import { collection, doc, getDoc, getDocs, query, where, type DocumentData, type
 import type { User } from 'firebase/auth';
 import { email } from '../data/site';
 
-export const kinds = ['posts', 'meetups', 'ideas'] as const;
+export const kinds = ['posts', 'meetups', 'ideas', 'products'] as const;
 export type Kind = typeof kinds[number];
-export const kindNames = { posts: 'Journal', meetups: 'Meetup', ideas: 'Idea' };
+export const kindNames = { posts: 'Journal', meetups: 'Meetup', ideas: 'Idea', products: 'Product' };
 
 export function kindFrom(value: string | null): Kind | undefined {
   return kinds.find((kind) => kind === value);
@@ -27,6 +27,7 @@ export function element(tag: string, text?: string, className?: string) {
 
 export function reviewDetails(kind: Kind, data: DocumentData) {
   if (kind === 'posts') return [data.category, data.excerpt, data.body];
+  if (kind === 'products') return [`Made by ${data.makerName} · ${data.category}`, data.tagline, data.description];
   if (kind === 'meetups') return [
     `${data.city}, ${data.country} · ${data.region} · ${meetupDate(data.date)}`,
     `Coordinates: ${data.lat}, ${data.lng}`, data.format, data.description,

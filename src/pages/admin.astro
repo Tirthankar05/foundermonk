@@ -17,6 +17,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
           <button type="button" class="button member-secondary" data-kind="posts" aria-pressed="true">Posts</button>
           <button type="button" class="button member-secondary" data-kind="meetups" aria-pressed="false">Meetups</button>
           <button type="button" class="button member-secondary" data-kind="ideas" aria-pressed="false">Ideas</button>
+          <button type="button" class="button member-secondary" data-kind="products" aria-pressed="false">Products</button>
         </div>
         <label>Status
           <select id="moderation-status" class="member-select"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
@@ -33,7 +34,8 @@ import SiteLayout from '../layouts/SiteLayout.astro';
   import { collection, getDocs, query, runTransaction, serverTimestamp, where } from 'firebase/firestore/lite';
   import { firebaseClient } from '../lib/firebase';
   import { element, isAdmin, kindFrom, reviewDetails, type Kind } from '../lib/contributions';
-  import { photoElement, readPhotos } from '../lib/contribution-photos';
+  import { photoElement, readMedia } from '../lib/contribution-photos';
+  import { productLinks } from '../lib/products';
 
   const client = firebaseClient();
   if (client) init(client);
@@ -98,11 +100,15 @@ import SiteLayout from '../layouts/SiteLayout.astro';
           const card = element('li', undefined, 'member-panel');
           card.append(element('p', data.status, `member-badge status-${data.status}`), element('h3', data.title), element('p', `By ${data.authorName}`));
           const preview = element('details', undefined, 'review-preview') as HTMLDetailsElement;
-          preview.append(element('summary', 'Preview submission'), ...reviewDetails(selected, data).map((line) => element('p', line)));
-          if (data.imageCount) preview.firstElementChild!.textContent = `Preview submission · ${data.imageCount} photo${data.imageCount === 1 ? '' : 's'}`;
-          let photosReady = !data.imageCount;
+          const product = selected === 'products';
+          const mediaLabel = product ? `logo${data.imageCount ? ` + ${data.imageCount} screenshot${data.imageCount === 1 ? '' : 's'}` : ''}`
+            : data.imageCount ? `${data.imageCount} photo${data.imageCount === 1 ? '' : 's'}` : '';
+          preview.append(element('summary', mediaLabel ? `Preview submission · ${mediaLabel}` : 'Preview submission'),
+            ...reviewDetails(selected, data).map((line) => element('p', line)));
+          if (product) preview.append(productLinks(data, true));
+          let photosReady = !mediaLabel;
           let loadingPhotos = false;
-          if (data.imageCount) {
+          if (mediaLabel) {
             const message = element('p', undefined, 'member-help');
             message.setAttribute('role', 'status');
             preview.append(message);
@@ -111,12 +117,17 @@ import SiteLayout from '../layouts/SiteLayout.astro';
               loadingPhotos = true;
               message.textContent = 'Loading submitted photos…';
               try {
-                const photos = await readPhotos(item.ref, data.imageCount);
+                const { images: photos, logo } = await readMedia(item.ref, data.imageCount, product);
                 const gallery = element('div', undefined, 'contribution-photos');
-                const images = photos.map((photo, index) => photoElement(photo, `Submitted photo ${index + 1}`));
-                await Promise.all(images.map((image) => image.decode()));
+                const images = photos.map((photo, index) => photoElement(photo, `Submitted ${product ? 'screenshot' : 'photo'} ${index + 1}`));
+                const logoImage = logo && photoElement(logo, 'Submitted product logo');
+                await Promise.all([...images, ...(logoImage ? [logoImage] : [])].map((image) => image.decode()));
+                if (logoImage) {
+                  logoImage.className = 'community-product-logo';
+                  message.after(logoImage);
+                }
                 gallery.append(...images);
-                message.after(gallery);
+                (logoImage ?? message).after(gallery);
                 message.textContent = '';
                 photosReady = true;
                 const approve = card.querySelector<HTMLButtonElement>('[data-approve]');

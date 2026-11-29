@@ -1,0 +1,76 @@
+---
+const { directory = false } = Astro.props;
+---
+<section id="other-products" class={directory ? 'wrap editorial-body' : 'wrap section community-products'} aria-labelledby="other-products-title" data-community-products data-directory={String(directory)}>
+  {directory ? (
+    <h2 id="other-products-title">Browse community products.</h2>
+  ) : (
+    <>
+      <p class="eyebrow">Built by our community</p>
+      <h2 id="other-products-title">Other products.</h2>
+      <p class="community-products-intro">Discover websites and apps built by fellow founders, or share what you’ve made.</p>
+    </>
+  )}
+  <div class="member-actions community-product-actions">
+    <a class="button button-book" href="/submit/?type=products">Showcase your product</a>
+    {!directory && <a class="text-link" href="/products/">Browse all founder products <span aria-hidden="true">↗</span></a>}
+  </div>
+  <p class="member-note" data-product-status role="status">No founder products are available yet. Be the first to share yours.</p>
+  <div class="service-grid" data-product-cards hidden></div>
+</section>
+
+<script>
+  import { firebaseClient } from '../lib/firebase';
+  import { element, getApproved } from '../lib/contributions';
+  import { photoElement, readMedia } from '../lib/contribution-photos';
+  import { productLinks } from '../lib/products';
+
+  const client = firebaseClient();
+  if (client) for (const section of document.querySelectorAll<HTMLElement>('[data-community-products]')) {
+    void loadProducts(section, client.db);
+  }
+
+  async function loadProducts(section: HTMLElement, db: NonNullable<ReturnType<typeof firebaseClient>>['db']) {
+    const status = section.querySelector<HTMLElement>('[data-product-status]')!;
+    const cards = section.querySelector<HTMLElement>('[data-product-cards]')!;
+    const directory = section.dataset.directory === 'true';
+    status.textContent = 'Loading founder products…';
+    try {
+      const snapshot = await getApproved(db, 'products');
+      for (const item of [...snapshot.docs].sort((a, b) => b.data().reviewedAt.seconds - a.data().reviewedAt.seconds)) {
+        const data = item.data();
+        const card = element('article', undefined, 'service-card community-product-card');
+        const heading = element('div', undefined, 'community-product-heading');
+        const copy = element('div');
+        copy.append(element('h3', data.title), element('p', data.tagline, 'community-product-tagline'));
+        heading.append(copy);
+        const details = element('div', undefined, 'community-product-meta');
+        details.append(element('span', data.category, 'member-badge'), element('span', `By ${data.makerName}`));
+        const links = productLinks(data);
+        card.append(heading, details, element('p', data.description, 'community-product-description'), links);
+        cards.append(card);
+        void readMedia(item.ref, data.imageCount, true).then(({ logo, images }) => {
+          if (logo) {
+            const image = photoElement(logo, '');
+            image.className = 'community-product-logo';
+            heading.prepend(image);
+          }
+          if (directory && images.length) {
+            const gallery = element('div', undefined, 'contribution-photos');
+            for (const [index, photo] of images.entries()) {
+              const image = photoElement(photo, `Screenshot ${index + 1} of ${data.title}`);
+              image.loading = 'lazy';
+              gallery.append(image);
+            }
+            links.before(gallery);
+          }
+        }).catch(() => {});
+      }
+      cards.hidden = snapshot.empty;
+      status.hidden = !snapshot.empty;
+      if (snapshot.empty) status.textContent = 'No founder products have been published yet. Be the first to share yours.';
+    } catch {
+      status.textContent = 'Founder products couldn’t be loaded. Try refreshing the page.';
+    }
+  }
+</script>
