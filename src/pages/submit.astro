@@ -173,6 +173,9 @@ import { productCategories, productLinkFields } from '../lib/products';
     writing.addEventListener('input', () => writing.setCustomValidity(
       writing.value.length > writing.maxLength ? `Shorten your writing to ${writing.maxLength} characters or less.` : '',
     ));
+    form.addEventListener('input', () => {
+      if (kind === 'products' && !saving) publishStatus.textContent = '';
+    });
 
     function drawPhotos() {
       const label = kind === 'products' ? 'screenshot' : 'photo';
