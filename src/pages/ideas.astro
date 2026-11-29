@@ -18,6 +18,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 <script>
   import { firebaseClient } from '../lib/firebase';
   import { element, getApproved } from '../lib/contributions';
+  import { showPhotos } from '../lib/contribution-photos';
   const client = firebaseClient();
   if (client) void load(client.db);
 
@@ -32,6 +33,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
         const card = element('li', undefined, 'member-panel idea-card');
         card.append(element('p', data.stage, 'editorial-kicker'), element('h3', data.title), element('p', data.description), element('p', `By ${data.authorName}`, 'journal-meta'));
         items.append(card);
+        void showPhotos(card, item.ref, data.imageCount, data.title);
       }
       status.textContent = 'No ideas have been published yet. Be the first to share one.';
       status.hidden = !snapshot.empty;

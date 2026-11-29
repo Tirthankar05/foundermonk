@@ -17,7 +17,7 @@ service cloud.firestore {
     }
 
     function privateContentKeys() {
-      return ['status', 'authorUid', 'authorName', 'createdAt', 'updatedAt'];
+      return ['status', 'authorUid', 'authorName', 'createdAt', 'updatedAt', 'imageCount'];
     }
 
     function validPost(d) {
@@ -52,7 +52,7 @@ service cloud.firestore {
 
     function validAuthorCreate(d) {
       return own(d.authorUid) && d.status == 'pending'
-        && d.authorName == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.displayName
+        && d.authorName == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.displayName
         && d.createdAt == request.time && d.updatedAt == request.time;
     }
 
@@ -71,6 +71,34 @@ service cloud.firestore {
         && after.get('reviewNote', '').size() <= 500
         && (after.status == 'rejected' || after.get('reviewNote', '') == '')
         && after.reviewedAt == request.time && after.updatedAt == request.time;
+    }
+
+    function photoPath(collection, id) {
+      return /databases/$(database)/documents/$(collection)/$(id)/media/photos;
+    }
+
+    function contentPath(collection, id) {
+      return /databases/$(database)/documents/$(collection)/$(id);
+    }
+
+    function validPhotoCount(collection, id, d) {
+      let count = d.get('imageCount', 0);
+      let path = photoPath(collection, id);
+      return count is int && count >= 0 && count <= 3
+        && (count == 0 ? !existsAfter(path) : getAfter(path).data.images.size() == count);
+    }
+
+    function validPhoto(photo) {
+      return photo is bytes && photo.size() >= 3 && photo.size() <= 250000
+        && photo.toBase64().matches('_9j_.*');
+    }
+
+    function validPhotos(d, count) {
+      return d.keys().hasOnly(['images']) && d.images is list
+        && count >= 1 && count <= 3 && d.images.size() == count
+        && validPhoto(d.images[0])
+        && (count < 2 || validPhoto(d.images[1]))
+        && (count < 3 || validPhoto(d.images[2]));
     }
 
     match /profiles/{uid} {
@@ -92,12 +120,29 @@ service cloud.firestore {
       allow get, list: if isContent(collection)
         && (resource.data.status == 'approved' || own(resource.data.authorUid) || admin());
       allow create: if isContent(collection)
-        && validAuthorCreate(request.resource.data) && valid(collection, request.resource.data);
+        && validAuthorCreate(request.resource.data) && valid(collection, request.resource.data)
+        && validPhotoCount(collection, id, request.resource.data);
       allow update: if isContent(collection) && (
-        (validAuthorEdit(resource.data, request.resource.data) && valid(collection, request.resource.data))
+        (validAuthorEdit(resource.data, request.resource.data) && valid(collection, request.resource.data)
+          && validPhotoCount(collection, id, request.resource.data))
         || validReview(resource.data, request.resource.data)
       );
-      allow delete: if isContent(collection) && own(resource.data.authorUid) && resource.data.status == 'pending';
+      allow delete: if isContent(collection) && own(resource.data.authorUid) && resource.data.status == 'pending'
+        && !existsAfter(photoPath(collection, id));
+
+      match /media/photos {
+        function before() { return get(contentPath(collection, id)).data; }
+        function after() { return getAfter(contentPath(collection, id)).data; }
+
+        allow get: if isContent(collection)
+          && (admin() || before().status == 'approved' || own(before().authorUid));
+        allow create, update: if isContent(collection)
+          && own(after().authorUid) && after().status == 'pending' && after().updatedAt == request.time
+          && validPhotos(request.resource.data, after().imageCount);
+        allow delete: if isContent(collection) && own(before().authorUid) && before().status == 'pending'
+          && (!existsAfter(contentPath(collection, id))
+            || (after().updatedAt == request.time && after().get('imageCount', 0) == 0));
+      }
     }
   }
 }

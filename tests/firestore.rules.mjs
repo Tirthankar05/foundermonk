@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 let env;
 const profile = () => ({ displayName: 'Sample Founder', city: '', country: '', building: '', updatedAt: serverTimestamp() });
@@ -95,4 +95,69 @@ test('only a verified owner email or an enrolled admin can moderate; rejected it
   await assertSucceeds(getDoc(doc(author, 'posts', 'draft')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'posts', 'draft')));
   await assertFails(updateDoc(doc(enrolled, 'posts', 'draft'), decision('approved')));
+});
+
+const withPhoto = (size = 32) => {
+  const bytes = new Uint8Array(size);
+  bytes.set([255, 216, 255]);
+  return Bytes.fromUint8Array(bytes);
+};
+const media = (ref) => doc(ref, 'media', 'photos');
+
+test('a new unverified founder can publish for review with their first byline and three bounded photos atomically', async () => {
+  const author = env.authenticatedContext('author', { email_verified: false }).firestore();
+  const other = env.authenticatedContext('other').firestore();
+  const publicDb = env.unauthenticatedContext().firestore();
+  const admin = env.authenticatedContext('lead', { email: 'foundermonk@gmail.com', email_verified: true }).firestore();
+  const path = ['ideas', 'with-photos'];
+  const parent = doc(author, ...path);
+  const images = [withPhoto(250000), withPhoto(), withPhoto()];
+  const firstWrite = (photos, imageCount = photos.length) => writeBatch(author)
+    .set(doc(author, 'profiles', 'author'), profile())
+    .set(parent, { ...contribution(), ...fields.ideas, imageCount })
+    .set(media(parent), { images: photos });
+
+  await assertFails(firstWrite([withPhoto(250001)]).commit());
+  await assertFails(firstWrite([Bytes.fromUint8Array(new Uint8Array([1, 2, 3]))]).commit());
+  await assertFails(firstWrite(['not bytes']).commit());
+  await assertFails(firstWrite([...images, withPhoto()]).commit());
+  await assertFails(firstWrite([withPhoto()], 2).commit());
+  await assertFails(setDoc(media(parent), { images }));
+  await assertSucceeds(firstWrite(images).commit());
+  await assertSucceeds(getDoc(media(parent)));
+  await assertFails(getDoc(media(doc(other, ...path))));
+  await assertFails(getDoc(media(doc(publicDb, ...path))));
+  await assertSucceeds(getDoc(media(doc(admin, ...path))));
+  await assertFails(setDoc(media(parent), { images }));
+  await assertFails(updateDoc(parent, { imageCount: 0, updatedAt: serverTimestamp() }));
+  await assertSucceeds(writeBatch(author).update(parent, { imageCount: 1, updatedAt: serverTimestamp() })
+    .set(media(parent), { images: [withPhoto()] }).commit());
+  await assertSucceeds(updateDoc(doc(admin, ...path), decision('approved')));
+  await assertSucceeds(getDoc(media(doc(publicDb, ...path))));
+  await assertFails(deleteDoc(media(parent)));
+  await assertFails(setDoc(media(doc(admin, ...path)), { images }));
+});
+
+test('pending photos can be removed or withdrawn atomically and rejected photos stay private', async () => {
+  const author = await authorDb();
+  const publicDb = env.unauthenticatedContext().firestore();
+  const admin = env.authenticatedContext('lead', { email: 'foundermonk@gmail.com', email_verified: true }).firestore();
+  async function submit(id) {
+    const ref = doc(author, 'posts', id);
+    await assertSucceeds(writeBatch(author).set(ref, { ...contribution(), ...fields.posts, imageCount: 1 })
+      .set(media(ref), { images: [withPhoto()] }).commit());
+    return ref;
+  }
+  const editable = await submit('edit');
+  await assertFails(deleteDoc(media(editable)));
+  await assertSucceeds(writeBatch(author).update(editable, { imageCount: 0, updatedAt: serverTimestamp() })
+    .delete(media(editable)).commit());
+  const withdrawn = await submit('withdraw');
+  await assertFails(deleteDoc(withdrawn));
+  await assertSucceeds(writeBatch(author).delete(withdrawn).delete(media(withdrawn)).commit());
+  const rejected = await submit('reject');
+  await assertSucceeds(updateDoc(doc(admin, 'posts', rejected.id), decision('rejected')));
+  await assertFails(getDoc(media(doc(publicDb, 'posts', rejected.id))));
+  await assertSucceeds(getDoc(media(rejected)));
+  await assertFails(deleteDoc(media(rejected)));
 });

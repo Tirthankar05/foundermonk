@@ -39,6 +39,7 @@ const [featured, ...posts] = (await getCollection('journal')).sort((a, b) => a.d
 <script>
   import { firebaseClient } from '../../lib/firebase';
   import { element, getApproved } from '../../lib/contributions';
+  import { showPhotos } from '../../lib/contribution-photos';
   import { readingTime } from '../../data/journal';
 
   const client = firebaseClient();
@@ -60,6 +61,7 @@ const [featured, ...posts] = (await getCollection('journal')).sort((a, b) => a.d
         copy.append(element('p', data.category, 'editorial-kicker'), heading, element('p', data.excerpt), element('p', `${data.authorName} · ${readingTime(data.body)}`, 'journal-meta'));
         card.append(copy);
         grid.append(card);
+        void showPhotos(card, item.ref, data.imageCount, data.title, true);
       }
       document.getElementById('public-member-posts')!.hidden = false;
     } catch {

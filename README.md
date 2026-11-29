@@ -18,7 +18,7 @@ The deployable files are in `dist/`. The starter journal articles and proposed m
 
 Project inquiries are sent through FormSubmit to `foundermonk@gmail.com`. Before relying on live delivery, make a test inquiry with non-sensitive details, confirm FormSubmit’s activation email from the recipient inbox if prompted, and verify that a subsequent test arrives. If JavaScript is unavailable or the form cannot confirm submission, visitors can send the inquiry through their own email client instead.
 
-The Join the Community form also uses FormSubmit. Member accounts, journal submissions, meetup proposals, and ideas use Firebase. Submissions begin private and pending; only approved submissions appear on the public journal, map, or idea board. Starter articles live in `src/content/journal/`; proposed meetup hubs live in `src/data/meetups.ts`.
+The Join the Community form also uses FormSubmit. Member accounts, journal submissions, meetup proposals, and ideas use Firebase. Submissions and their optional photos begin private and pending; only approved submissions appear on the public journal, map, or idea board. Up to three photos are resized to JPEG in the browser and saved in Firestore with the submission, so no Cloud Storage bucket is required. Starter articles live in `src/content/journal/`; proposed meetup hubs live in `src/data/meetups.ts`.
 
 ## Local Firebase development
 
@@ -29,7 +29,7 @@ npm run emulators
 PUBLIC_FIREBASE_USE_EMULATORS=true npm run dev -- --host 0.0.0.0 --port 4321
 ```
 
-Open `http://localhost:4321/account/`, sign up and save a display name before contributing. To test moderation, create a separate account with `foundermonk@gmail.com`, send its verification email, and open the verification link printed by the Auth emulator. Click “I’ve verified my email” on the account page, then open `/admin/`. Use a different browser profile to keep the submitting account signed in separately. Stop the running emulators before using `npm run test:rules`, which launches a fresh Firestore emulator.
+Open `http://localhost:4321/submit/` and sign up. The site returns you directly to the composer, where you can enter a display name with your first contribution. Members don’t need to verify their email to contribute. To test moderation, create a separate account with `foundermonk@gmail.com`, send its verification email, and open the verification link printed by the Auth emulator. Click “I’ve verified my email” on the account page, then open `/admin/`. Use a different browser profile to keep the submitting account signed in separately. Stop the running emulators before using `npm run test:rules`, which launches a fresh Firestore emulator.
 
 ## Live Firebase
 

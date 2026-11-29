@@ -170,3 +170,16 @@ test('the account, contribution, moderation, and public idea pages work as stati
   assert.match(ideas, /id="approved-ideas"/);
   assert.match(post, /id="approved-post-header" hidden/);
 });
+
+test('the composer advertises signup, writing, photos, and approval before publication', async () => {
+  const submit = await readFile(new URL('submit/index.html', dist), 'utf8');
+  const account = await readFile(new URL('account/index.html', dist), 'utf8');
+  assert.match(submit, /id="submit-signup"[^>]*>Create an account/);
+  assert.match(submit, /<select id="submit-type">.*Idea.*Journal post.*Meetup/s);
+  assert.match(submit, /<textarea[^>]*id="contribution-writing"[^>]*rows="12"[^>]*required/);
+  assert.match(submit, /id="contribution-files"[^>]*accept="image\/jpeg,image\/png,image\/webp"[^>]*multiple/);
+  assert.match(submit, /id="contribution-previews"/);
+  assert.match(submit, /Your writing and photos stay private until approved/);
+  assert.match(submit, />Publish for review<\/button>/);
+  assert.match(account, /id="submission-confirmation"[^>]*role="status"/);
+});

@@ -30,7 +30,6 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
       <div class="member-toolbar">
         <div><h2 id="member-title">Your profile.</h2><p id="member-email"></p></div>
         <div class="member-actions">
-          <a class="button member-secondary" id="continue-submit" href="/submit/" hidden>Continue submission</a>
           <a class="button member-secondary" id="admin-link" href="/admin/" hidden>Admin moderation</a>
           <button class="button member-secondary" type="button" id="sign-out">Sign out</button>
         </div>
@@ -60,6 +59,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
       </div>
       <section class="member-history" aria-labelledby="submissions-title">
         <h2 id="submissions-title">Your submissions.</h2>
+        <p id="submission-confirmation" class="member-note" role="status" hidden></p>
         <p id="submission-progress" role="status"></p>
         <ul id="submission-list" class="member-list"></ul>
       </section>
@@ -69,9 +69,10 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
 
 <script>
   import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth';
-  import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore/lite';
+  import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore/lite';
   import { firebaseClient } from '../../lib/firebase';
   import { element, isAdmin, kindFrom, kindNames, kinds } from '../../lib/contributions';
+  import { photosRef } from '../../lib/contribution-photos';
 
   const client = firebaseClient();
   if (client) init(client);
@@ -91,8 +92,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
     const progress = byId('submission-progress');
     const params = new URLSearchParams(location.search);
     const nextKind = kindFrom(params.get('next'));
-    const next = byId('continue-submit') as HTMLAnchorElement;
-    if (nextKind) next.href = `/submit/?type=${nextKind}`;
+    const publishedForReview = kindFrom(params.get('submitted'));
     let creating = params.get('mode') === 'signup';
 
     function mode() {
@@ -170,7 +170,15 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
     });
 
     onAuthStateChanged(auth, async (user) => {
+      if (user && nextKind) {
+        location.replace(`/submit/?type=${nextKind}`);
+        return;
+      }
       report('');
+      const confirmation = byId('submission-confirmation');
+      confirmation.hidden = !(user && publishedForReview);
+      confirmation.textContent = confirmation.hidden ? ''
+        : 'Sent for review. Your submission and any photos are private until Founder Monk approves them.';
       authPanel.hidden = !!user;
       member.hidden = !user;
       list.replaceChildren();
@@ -179,7 +187,6 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
       if (!user) return;
       byId('member-email').textContent = user.email ?? '';
       byId('verify-actions').hidden = user.emailVerified;
-      next.hidden = !nextKind;
       progress.textContent = 'Loading your submissions…';
       try {
         const [snapshot, admin] = await Promise.all([getDoc(doc(db, 'profiles', user.uid)), isAdmin(db, user)]);
@@ -220,7 +227,9 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
             remove.addEventListener('click', () => {
               if (!window.confirm('Withdraw this pending submission?')) return;
               void attempt(remove, async () => {
-                await deleteDoc(item.ref);
+                const batch = writeBatch(db).delete(item.ref);
+                if (data.imageCount) batch.delete(photosRef(item.ref));
+                await batch.commit();
                 await loadSubmissions(uid);
               }, 'Couldn’t withdraw the submission. It may already have been reviewed.');
             });

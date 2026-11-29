@@ -92,6 +92,7 @@ const hubHref = (city: string) => `mailto:${email}?subject=${encodeURIComponent(
   import { hubPosition } from '../data/meetups';
   import { firebaseClient } from '../lib/firebase';
   import { element, getApproved, meetupDate } from '../lib/contributions';
+  import { showPhotos } from '../lib/contribution-photos';
 
   const section = document.querySelector<HTMLElement>('[data-meetups]')!;
   const filter = section.querySelector<HTMLSelectElement>('#meetup-region')!;
@@ -167,6 +168,7 @@ const hubHref = (city: string) => `mailto:${email}?subject=${encodeURIComponent(
         map.append(pin);
         selections.append(summary);
         hubList.append(card);
+        void showPhotos(card, item.ref, data.imageCount, data.title);
         pins.push(pin);
         summaries.push(summary);
         cards.push(card);

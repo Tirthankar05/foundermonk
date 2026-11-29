@@ -33,6 +33,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
   import { collection, getDocs, query, runTransaction, serverTimestamp, where } from 'firebase/firestore/lite';
   import { firebaseClient } from '../lib/firebase';
   import { element, isAdmin, kindFrom, reviewDetails, type Kind } from '../lib/contributions';
+  import { photoElement, readPhotos } from '../lib/contribution-photos';
 
   const client = firebaseClient();
   if (client) init(client);
@@ -98,6 +99,35 @@ import SiteLayout from '../layouts/SiteLayout.astro';
           card.append(element('p', data.status, `member-badge status-${data.status}`), element('h3', data.title), element('p', `By ${data.authorName}`));
           const preview = element('details', undefined, 'review-preview') as HTMLDetailsElement;
           preview.append(element('summary', 'Preview submission'), ...reviewDetails(selected, data).map((line) => element('p', line)));
+          if (data.imageCount) preview.firstElementChild!.textContent = `Preview submission · ${data.imageCount} photo${data.imageCount === 1 ? '' : 's'}`;
+          let photosReady = !data.imageCount;
+          let loadingPhotos = false;
+          if (data.imageCount) {
+            const message = element('p', undefined, 'member-help');
+            message.setAttribute('role', 'status');
+            preview.append(message);
+            preview.addEventListener('toggle', async () => {
+              if (!preview.open || photosReady || loadingPhotos) return;
+              loadingPhotos = true;
+              message.textContent = 'Loading submitted photos…';
+              try {
+                const photos = await readPhotos(item.ref, data.imageCount);
+                const gallery = element('div', undefined, 'contribution-photos');
+                const images = photos.map((photo, index) => photoElement(photo, `Submitted photo ${index + 1}`));
+                await Promise.all(images.map((image) => image.decode()));
+                gallery.append(...images);
+                message.after(gallery);
+                message.textContent = '';
+                photosReady = true;
+                const approve = card.querySelector<HTMLButtonElement>('[data-approve]');
+                if (approve) approve.disabled = false;
+              } catch {
+                message.textContent = 'Photos couldn’t be displayed. Close and reopen the preview to try again.';
+              } finally {
+                loadingPhotos = false;
+              }
+            });
+          }
           card.append(preview);
           if (data.reviewNote) card.append(element('p', `Review note: ${data.reviewNote}`));
           if (status === 'pending') {
@@ -108,6 +138,8 @@ import SiteLayout from '../layouts/SiteLayout.astro';
             label.append(note);
             const actions = element('div', undefined, 'member-actions');
             const approve = element('button', 'Approve and publish', 'button button-book') as HTMLButtonElement;
+            approve.dataset.approve = '';
+            approve.disabled = !photosReady;
             const reject = element('button', 'Reject', 'button member-secondary') as HTMLButtonElement;
             approve.type = reject.type = 'button';
             for (const [button, decision] of [[approve, 'approved'], [reject, 'rejected']] as const) {
@@ -128,7 +160,8 @@ import SiteLayout from '../layouts/SiteLayout.astro';
                 } catch {
                   await load('Couldn’t save this review. The submission may have changed; check the refreshed queue.');
                 } finally {
-                  approve.disabled = reject.disabled = false;
+                  approve.disabled = !photosReady;
+                  reject.disabled = false;
                 }
               });
             }

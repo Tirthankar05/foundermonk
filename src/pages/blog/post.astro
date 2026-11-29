@@ -20,6 +20,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
   import { doc, getDoc } from 'firebase/firestore/lite';
   import { Marked } from 'marked';
   import { firebaseClient } from '../../lib/firebase';
+  import { showPhotos } from '../../lib/contribution-photos';
   import { readingTime } from '../../data/journal';
 
   const client = firebaseClient();
@@ -50,7 +51,9 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
       document.getElementById('approved-post-excerpt')!.textContent = data.excerpt;
       document.getElementById('approved-post-author')!.textContent = `${data.authorName} · ${readingTime(data.body)}`;
       document.getElementById('approved-post-header')!.hidden = false;
-      document.getElementById('approved-post-body')!.replaceChildren(body);
+      const content = document.getElementById('approved-post-body')!;
+      content.replaceChildren(body);
+      void showPhotos(content, snapshot.ref, data.imageCount, data.title);
       document.title = `${data.title} — Founder Monk`;
       status.hidden = true;
     } catch {

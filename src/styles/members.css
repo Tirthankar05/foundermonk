@@ -15,6 +15,7 @@
 .member-auth .member-form { margin-block: 1rem; }
 .member-form { display: grid; gap: .85rem; }
 .member-form label, .review-note { display: grid; gap: .28rem; font-size: .9rem; font-weight: 700; }
+.member-form label[hidden] { display: none; }
 .member-form :is(input:not([type=hidden]), select, textarea), .review-note textarea, .member-select {
   width: 100%;
   min-width: 0;
@@ -31,6 +32,17 @@
 .member-row, .member-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
 .member-form > button { justify-self: start; }
 .contribution-form { margin-top: 1rem; }
+.contribution-form textarea.contribution-writing { min-height: clamp(19rem, 52vw, 30rem); padding: 1rem; }
+.contribution-attachments { padding: 1rem; border: 1px dashed var(--line); border-radius: .25rem; }
+.contribution-attachments input { max-width: 100%; }
+.contribution-photos:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: .65rem; margin-block: .85rem; }
+.contribution-photos img { display: block; width: 100%; max-height: 28rem; object-fit: contain; background: var(--oat); border-radius: .25rem; }
+.contribution-attachments .contribution-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 26rem; }
+.contribution-attachments .contribution-photos img { aspect-ratio: 1; object-fit: cover; }
+.journal-card > .contribution-photos { margin: 0; }
+.journal-card > .contribution-photos img { aspect-ratio: 16 / 9; object-fit: cover; }
+.member-history h2 { scroll-margin-top: 7rem; }
+.member-history .member-note { margin-top: .8rem; }
 .contribution-fields:not([hidden]) { display: grid; gap: .85rem; margin: 0; padding: 0; min-width: 0; border: 0; }
 .member-filters a[aria-current="page"] { color: var(--rust); }
 .member-actions:not([hidden]), .member-toolbar, .member-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem; }
